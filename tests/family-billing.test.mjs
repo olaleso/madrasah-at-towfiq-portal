@@ -94,3 +94,20 @@ test('fees page renders one unified family-and-student invoice section',()=>{
  assert.match(family,/data-action="modal" data-value="payment"/);
  assert.match(family,/group\.formal/);
 });
+
+test('billing month and year filter controls every Fees and Payments overview and family action',()=>{
+ const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const family=readFileSync(new URL('../public/family-billing.js',import.meta.url),'utf8');
+ const feesPage=app.slice(app.indexOf('function feesPage(){'),app.indexOf('const compliancePolicyCategories='));
+ assert.match(app,/feePeriod:schoolToday\(\)\.slice\(0,7\)/);
+ assert.match(feesPage,/id="fees-billing-month"/);
+ assert.match(feesPage,/id="fees-billing-year"/);
+ assert.match(feesPage,/const f=allFees\.filter\(x=>x\.period===period\)/);
+ assert.match(feesPage,/const groups=get\('fees\/families'\)\.filter\(g=>g\.period===period\)/);
+ assert.match(feesPage,/const paid=f\.reduce\(\(a,x\)=>a\+Number\(x\.paid_pence\|\|0\),0\)/);
+ assert.match(feesPage,/MadrasahFamilyBilling\?\.html\(\{groups,selectedPeriod:period/);
+ assert.match(app,/groups:get\('fees\/families'\)\.filter\(g=>g\.period===S\.feePeriod\)/);
+ assert.match(app,/S\.feePeriod=year\+'-'\+month/);
+ assert.match(family,/selectedPeriod=''/);
+ assert.match(family,/value="\$\{safe\(selectedPeriod\|\|/);
+});
