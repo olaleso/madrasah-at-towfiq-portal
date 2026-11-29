@@ -62,7 +62,7 @@
    </div>
   </details>`;
  }
- function html({groups=[],eligible=[],payments=[],familyPayments=[],queue=[],canManage=false}){
+ function html({groups=[],eligible=[],payments=[],familyPayments=[],queue=[],canManage=false,selectedPeriod=''}){
   const queued=queue.reduce((n,x)=>['pending','failed'].includes(x.status)?n+Number(x.total||0):n,0);
   const sorted=[...groups].sort((a,b)=>String(b.period).localeCompare(String(a.period))||String(a.guardian_name).localeCompare(String(b.guardian_name)));
   const verified=eligible.filter(x=>x.eligible);
@@ -71,7 +71,7 @@
   const selected=verified[0]||null;
   const perChild=selected?selected.children.map(c=>`<label class="family-child-price"><span>${safe(c.name)}<small>${safe(c.student_no)}</small></span><input name="student_fee" data-student-id="${safe(c.id)}" type="number" min="0" max="100000" step="0.01" value="30.00" aria-label="Fee for ${safe(c.name)}"></label>`).join(''):'';
   return `<section class="surface family-billing" id="family-billing">
-   <div class="surface-head"><div><h3>Invoices &amp; payments</h3><p class="small muted" style="margin-top:6px">All student invoices grouped by guardian and billing month. Expand a family to record payments, mark cash received, or download a statement.</p></div>
+   <div class="surface-head"><div><h3>Invoices &amp; payments</h3><p class="small muted" style="margin-top:6px">Invoices for the selected month, grouped by guardian. Expand a family to record payments, mark cash received, or download a statement.</p></div>
     ${canManage?`<button class="btn primary" type="button" data-family-action="toggle-issue">Create family invoices</button>`:''}
    </div>
    <div class="family-billing-metrics"><div><small>Family statements</small><strong>${sorted.length}</strong></div><div><small>Total charges</small><strong>${money(sum(sorted,'total_pence'))}</strong></div><div><small>Recorded payments</small><strong>${money(sum(sorted,'paid_pence'))}</strong></div><div><small>Outstanding</small><strong>${money(sum(sorted,'balance_pence'))}</strong></div></div>
@@ -80,7 +80,7 @@
      <h3>Issue monthly family invoices</h3><p class="small muted">Existing invoices for the selected month are reused. A family receives one consolidated email once issued. New families must have an activated guardian account.</p>
      ${verified.length?`<form id="family-issue-form"><div class="form-grid">
        <div class="field"><label>Who to invoice</label><select name="mode"><option value="one">One family</option><option value="selected">Selected families</option><option value="all">All verified families</option></select></div>
-       <div class="field"><label>Billing month</label><input name="period" type="month" required value="${new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'}).slice(0,7)}"></div>
+       <div class="field"><label>Billing month</label><input name="period" type="month" required value="${safe(selectedPeriod||new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'}).slice(0,7))}"></div>
        <div class="field"><label>Default amount per child (£)</label><input name="amount" type="number" min="0.01" step="0.01" value="30.00" required></div>
        <div class="field"><label>Payment due</label><input name="due_date" type="date" required value="${new Date(Date.now()+14*86400000).toISOString().slice(0,10)}"></div>
        <div class="field wide" data-family-mode="one"><label>Billing guardian</label><select name="guardian_id">${oneOptions}</select></div>
@@ -90,7 +90,7 @@
       </div><div class="family-form-actions"><button class="btn primary" type="submit">Issue family invoices</button></div></form>`:'<p class="muted">No activated, linked guardian accounts are available for family billing.</p>'}
     </div>`:''}
    ${sorted.length?`<div class="family-filter"><input id="family-billing-search" type="search" autocomplete="off" placeholder="Search guardian, student, registration or invoice" aria-label="Search family fee statements"><span id="family-billing-count">${sorted.length} families shown</span></div>
-     <div class="family-bill-list">${sorted.map((g,i)=>familyCard(g,i,payments,familyPayments,canManage)).join('')}</div>`:'<p class="muted" style="padding:20px 0">No family fee records yet. Existing student invoices will appear here grouped automatically.</p>'}
+     <div class="family-bill-list">${sorted.map((g,i)=>familyCard(g,i,payments,familyPayments,canManage)).join('')}</div>`:'<p class="muted" style="padding:20px 0">No invoices for the selected billing month. Choose a different month or year to view other charges.</p>'}
    </section>`;
  }
  function updateMode(root){
