@@ -522,7 +522,7 @@ function feesPage(){
  </section>
  ${metricCards([{label:'Total invoiced',value:money(charged),icon:'cash'},{label:'Payments recorded',value:money(paid),icon:'check',color:'green'},{label:'Outstanding balance',value:money(outstanding),icon:'clock',color:'amber'},{label:'Overdue invoices',value:overdue.length,icon:'file',color:overdue.length?'amber':'green'}])}
  ${overdue.length&&userCan('admin','staff')?`<div class="finance-attention">${ico('info',19)} <div><strong>${overdue.length} overdue invoice${overdue.length===1?'':'s'} need attention for ${h(caption)}</strong><p>Review balances below and use Send statement to contact the recorded guardian. This sends a private, non-payment-processing email.</p></div></div>`:''}
- ${window.MadrasahFamilyBilling?.html({groups,selectedPeriod:period,eligible:get('fees/families/eligible'),payments:get('payments'),familyPayments:get('fees/families/payment-history'),queue:get('fees/families/email-status'),canManage:userCan('admin','staff')})||''}
+ ${window.MadrasahFamilyBilling?.html({groups,selectedPeriod:period,eligible:get('fees/families/eligible'),payments:get('payments'),familyPayments:get('fees/families/payment-history'),queue:get('fees/families/email-status'),canManage:userCan('admin','staff'),canCorrect:userCan('admin')})||''}
 
  <div class="notice" style="margin-top:15px">${ico('info',16)} ${isParent?'These are the madrasah’s recorded fee balances. If you have paid but a payment is missing, please contact admissions@attowfiqmasjid.org.':'Payments recorded here are manual ledger entries. Email notices do not collect funds. Stripe and GoCardless are not connected.'}</div>`;
 }
