@@ -267,20 +267,42 @@ function pendingAdmissionsPanel(){
 
 function simpleAdminDashboard(){
  const roster=get('students'),pending=pendingApplications(),unlinked=get('legacy-students').filter(x=>!x.parent_id);
- const quick=[
-  ['students','Students','students'],['admissions','Admissions','folder'],
-  ['fees','Fees & payments','cash'],['stickers','Give reward stickers','star'],
-  ['attendance','Attendance','clipboard'],['homework','Homework','book'],
-  ['guardians','Parents & guardians','users'],['classes','Classes','graduation']
+ const firstName=(S.user?.name||'Admin').split(' ')[0];
+ const tasks=[
+  ['stickers','Award a reward','star','Recognise a student or class'],
+  ['attendance','Mark attendance','clipboard','Complete today’s register'],
+  ['guardians','Check family links','users','Correct guardian relationships'],
+  ['fees','Record a payment','cash','Review fees and balances']
  ];
- return '<div class="simple-admin-home">'+pagehead('Welcome back','Choose what you need to do. Everything else is under More school tools or Other tools & settings.')+
-  '<div class="simple-home-summary">'+[
-   ['Enrolled pupils',roster.filter(x=>x.status==='active').length,'students'],
-   ['Applications to review',pending.length,'admissions'],
-   ['Legacy pupils unlinked',unlinked.length,'legacy']
-  ].map(([title,count,page])=>'<button class="simple-home-stat" data-action="nav" data-value="'+page+'"><strong>'+count+'</strong><span>'+title+'</span></button>').join('')+
-  '</div><section class="surface"><div class="surface-head"><h3>What would you like to do?</h3></div>'+
-  '<div class="simple-home-actions">'+quick.map(([key,label,icon])=>'<button class="simple-home-action" data-action="nav" data-value="'+key+'">'+ico(icon,22)+'<span>'+label+'</span>'+ico('chevron',15)+'</button>').join('')+'</div></section></div>';
+ const stats=[
+  ['Enrolled pupils',roster.filter(x=>x.status==='active').length,'students','students'],
+  ['Admissions to review',pending.length,'admissions','folder'],
+  ['Guardians to link',unlinked.length,'legacy','users']
+ ];
+ return `<div class="simple-admin-home">
+  <section class="simple-admin-hero" aria-label="Welcome to Madrasah At-Towfiq">
+   <div class="simple-admin-hero-content">
+    <span class="simple-admin-kicker">MADRASAH AT-TOWFIQ · BOLTON</span>
+    <h1>Assalamu alaikum, ${h(firstName)}.</h1>
+    <p>One calm place to manage our students, celebrate their learning and support families.</p>
+    <button class="btn white" data-action="nav" data-value="stickers">${ico('star',16)} Give a reward sticker</button>
+   </div>
+   <div class="simple-admin-hero-mark" aria-hidden="true">✧</div>
+  </section>
+  <div class="simple-home-summary">${stats.map(([title,count,page,icon],i)=>`<button class="simple-home-stat simple-home-stat-${i+1}" data-action="nav" data-value="${page}" aria-label="${title}: ${count}">
+    <span class="simple-home-stat-label">${h(title)}</span>
+    <span class="simple-home-stat-main"><strong>${count}</strong><span class="simple-home-stat-icon">${ico(icon,22)}</span></span>
+    <span class="simple-home-stat-hint">${i===0?'View enrolled students':i===1?'Open admission requests':'Review legacy pupil links'}</span>
+   </button>`).join('')}</div>
+  <section class="surface simple-admin-workflow">
+   <div class="surface-head"><div><h2>Quick actions</h2><p class="muted small">Start with a common task, or choose a section from the sidebar.</p></div></div>
+   <div class="simple-home-actions">${tasks.map(([key,label,icon,description])=>`<button class="simple-home-action" data-action="nav" data-value="${key}">
+    <span class="simple-home-action-icon">${ico(icon,22)}</span>
+    <span class="simple-home-action-text"><strong>${h(label)}</strong><small>${h(description)}</small></span>
+    ${ico('chevron',17)}
+   </button>`).join('')}</div>
+  </section>
+ </div>`;
 }
 function dashboard(){if(userCan('admin'))return simpleAdminDashboard();if(userCan('parent'))return familyDashboard();if(userCan('teacher'))return classroomPage();let s=get('students'),hws=get('homework'),anns=get('announcements').slice(0,4),isAdmin=userCan('admin','staff'),pending=isAdmin?pendingApplications():[];return `${pagehead('Assalamu alaikum, '+S.user.name.split(' ')[0]+' ✨','Here is what is happening across your Madrasah today.',isAdmin?`<button class="btn primary" data-action="admissions-queue">${ico('folder')} ${pending.length?'Review '+pending.length+' pending':'Admissions register'}</button>`:'')}<div class="welcome-banner"><div><div class="intro">MADRASAH AT-TOWFIQ · BOLTON</div><h2>A brighter future begins <br>with every lesson.</h2><p>Manage learning, inspire good character and strengthen the connection between our dedicated teachers and families.</p><button class="btn white" style="margin-top:20px" data-action="nav" data-value="homework">${ico('book',16)} View homework</button></div><div class="welcome-symbol" lang="ar">﷽</div></div>${metricCards(metrics())}<div class="grid-main"><div class="cards"><section class="surface"><div class="surface-head"><h3>Quick actions</h3><span class="muted tiny">Popular tasks</span></div><div class="quick-grid">${[['students','Student profiles','students'],['homework','Assign homework','book'],['attendance','Mark attendance','clipboard'],['leave','Review leave requests','calendar'],['behaviour','Behaviour points','award']].map(([key,t,i])=>`<button data-action="nav" data-value="${key}" class="quick-action"><span class="metric-icon">${ico(i,18)}</span>${t} ${ico('chevron',14)}</button>`).join('')}</div></section><section class="surface"><div class="surface-head"><h3>Homework snapshot</h3><a class="link" data-action="nav" data-value="homework">Open tracker ${ico('arrow',14)}</a></div>${hws.length?`<div class="list-rows">${hws.slice(0,5).map(x=>`<div class="list-row"><span class="metric-icon">${ico(x.type==='murajaa'?'repeat':'book',18)}</span><div class="grow"><strong>${h(cap(x.type))} · ${h(sidName(student(x.student_id)))}</strong><div class="sub">Due ${fmt(x.due_date)}</div></div>${statusTag(x.status)}</div>`).join('')}</div>`:blank('No homework yet','Assignments you create will appear here.')}</section></div><div class="cards"><section class="surface"><div class="surface-head"><h3>Notices & announcements</h3><a class="link" data-action="nav" data-value="events">View all</a></div>${anns.length?anns.map(a=>`<div class="list-row"><span class="metric-icon">${ico('bell',17)}</span><div class="grow"><strong>${h(a.title)}</strong><div class="sub">${h(a.body.slice(0,105))}${a.body.length>105?'…':''}</div></div></div>`).join(''):blank('No announcements','School notices will show here.')}</section>${isAdmin?pendingAdmissionsPanel():''}</div></div>`;}
 function studentHeader(s){return `<div class="profile-head"><button class="btn white smol" data-action="student-back">${ico('chevron',13)} Back</button><div class="avatar">${h(initials(sidName(s)))}</div><div class="grow"><h2>${h(sidName(s))}</h2><p>${h(s.student_no)} · ${h(s.class_name||'Unassigned class')} · ${h(s.gender||'Student')}</p></div><span>${statusTag(s.status)}</span>${userCan('admin','staff')?`<button class="btn white smol" data-action="modal" data-value="assign-class" data-id="${h(s.id)}">${ico('graduation',14)} ${s.class_id?'Change class':'Assign class'}</button><button class="btn white smol" data-action="modal" data-value="edit-student" data-id="${h(s.id)}">${ico('edit',14)} Edit profile</button>`:''}</div>`;}
