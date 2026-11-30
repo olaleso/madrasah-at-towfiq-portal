@@ -3485,6 +3485,90 @@ async function handle(req,env,ctx){
     'A new monthly progress report is available for {student}. Please sign in to read it.','progress');
   return json({ok:true,id:reportId,status:b.status,published:b.status==='published'});
  }
+ // Reward stickers are private to scoped learners and require no external service.
+ if(path==='/api/stickers/templates'){
+  if(!['admin','staff','teacher','parent'].includes(user.role))error('Access not permitted',403);
+  if(method==='GET')return json({items:await all(db,'SELECT * FROM reward_sticker_templates WHERE active=1 OR ?=1 ORDER BY category,title',user.role==='admin'?1:0)});
+  requireRole(user,'admin');
+  if(method!=='POST'&&method!=='PATCH')error('Method not allowed',405);
+  const b=await input(req);
+  const title=short(b.title,64).trim(),message=short(b.message,100).trim();
+  const categories=['Achievement','Qur’an','Qaaidah','Islamic Studies','Homework','Attendance','Character','Effort'];
+  const colours=['navy','gold','purple','green','red','sky','yellow','mint','pink','orange','blue'];
+  const icons=['🏆','📖','📚','🌟','⭐','✅','📈','🤝','❤️','🌙','✨','💎','🥇','✏️','🎓','💐','🕌'];
+  if(title.length<3||!categories.includes(b.category)||!colours.includes(b.colour)||!icons.includes(b.icon))
+   error('Choose a valid sticker title, category, colour and icon',400);
+  if(method==='POST'){
+   const newId=id();
+   await db.batch([
+    db.prepare('INSERT INTO reward_sticker_templates(id,title,category,icon,colour,message,active) VALUES(?,?,?,?,?,?,1)')
+     .bind(newId,title,b.category,b.icon,b.colour,message),
+    db.prepare('INSERT INTO audit_log(id,actor_id,action,entity,entity_id,detail) VALUES(?,?,?,?,?,?)')
+     .bind(id(),user.id,'create_sticker_template','reward_sticker_template',newId,title)
+   ]);
+   return json({ok:true,id:newId},201);
+  }
+  const tid=short(b.id,100);
+  const old=await first(db,'SELECT id FROM reward_sticker_templates WHERE id=?',tid);
+  if(!old)error('Sticker template not found',404);
+  const active=b.active===false?0:1;
+  await db.batch([
+   db.prepare('UPDATE reward_sticker_templates SET title=?,category=?,icon=?,colour=?,message=?,active=? WHERE id=?')
+    .bind(title,b.category,b.icon,b.colour,message,active,tid),
+   db.prepare('INSERT INTO audit_log(id,actor_id,action,entity,entity_id,detail) VALUES(?,?,?,?,?,?)')
+    .bind(id(),user.id,'edit_sticker_template','reward_sticker_template',tid,title+(active?'':' (disabled)'))
+  ]);
+  return json({ok:true});
+ }
+ if(path==='/api/stickers/awards'){
+  if(!['admin','staff','teacher','parent'].includes(user.role))error('Access not permitted',403);
+  if(method==='GET'){
+   const scope=studentScope(user);
+   const visible=user.role==='parent'?' AND a.visible_to_parent=1 AND a.revoked_at IS NULL':'';
+   const rows=await all(db,'SELECT a.id,a.student_id,a.template_id,a.note,a.awarded_at,a.visible_to_parent,a.revoked_at,a.revoke_reason, s.first_name,s.last_name,s.student_no,t.title,t.category,t.icon,t.colour,t.message,u.name AS teacher_name FROM reward_sticker_awards a JOIN students s ON s.id=a.student_id JOIN reward_sticker_templates t ON t.id=a.template_id LEFT JOIN users u ON u.id=a.awarded_by WHERE '+scope.where+visible+' ORDER BY a.awarded_at DESC,a.id DESC LIMIT 500',...scope.args);
+   return json({items:rows});
+  }
+  requireRole(user,'admin','staff','teacher');
+  if(method==='POST'){
+   const b=await input(req);
+   const ids=Array.isArray(b.student_ids)?b.student_ids.map(x=>short(x,100)):[];
+   if(!ids.length||ids.length>60||new Set(ids).size!==ids.length||ids.some(x=>!x))
+    error('Choose between 1 and 60 distinct pupils',400);
+   const template=await first(db,'SELECT id,title,active FROM reward_sticker_templates WHERE id=?',short(b.template_id,100));
+   if(!template||!template.active)error('Choose an available sticker',400);
+   const note=short(b.note,180).trim(),visible=b.visible_to_parent===false?0:1;
+   const awards=[];
+   for(const sid of ids){
+    const pupil=await permittedStudent(db,user,sid);
+    if(pupil.status!=='active')error('Only enrolled active pupils may receive stickers',409);
+    awards.push({id:id(),sid});
+   }
+   const ops=awards.map(a=>db.prepare(
+    'INSERT INTO reward_sticker_awards(id,student_id,template_id,awarded_by,note,visible_to_parent) VALUES(?,?,?,?,?,?)')
+    .bind(a.id,a.sid,template.id,user.id,note,visible));
+   ops.push(db.prepare('INSERT INTO audit_log(id,actor_id,action,entity,entity_id,detail) VALUES(?,?,?,?,?,?)')
+    .bind(id(),user.id,'award_stickers','reward_sticker_awards','',
+     JSON.stringify({template_id:template.id,student_ids:ids,visible_to_parent:!!visible})));
+   await db.batch(ops);
+   return json({ok:true,awarded:awards.length},201);
+  }
+  if(method==='PATCH'){
+   requireRole(user,'admin');
+   const b=await input(req),awardId=short(b.id,100),reason=short(b.reason,220).trim();
+   if(reason.length<8)error('Enter a short reason for revoking the sticker',400);
+   const award=await first(db,'SELECT id,revoked_at,student_id FROM reward_sticker_awards WHERE id=?',awardId);
+   if(!award)error('Sticker award not found',404);
+   if(award.revoked_at)error('This sticker was already revoked',409);
+   await db.batch([
+    db.prepare('UPDATE reward_sticker_awards SET revoked_at=?,revoked_by=?,revoke_reason=? WHERE id=? AND revoked_at IS NULL')
+     .bind(iso(),user.id,reason,awardId),
+    db.prepare('INSERT INTO audit_log(id,actor_id,action,entity,entity_id,detail) VALUES(?,?,?,?,?,?)')
+     .bind(id(),user.id,'revoke_sticker','reward_sticker_awards',awardId,reason)
+   ]);
+   return json({ok:true});
+  }
+  error('Method not allowed',405);
+ }
  if(path==='/api/reports'&&method==='GET'){
   requireRole(user,'admin','staff','teacher');const s=studentScope(user);const summary=await all(db,`SELECT s.id,s.student_no,s.first_name,s.last_name,c.name AS class_name,(SELECT COUNT(*) FROM attendance a WHERE a.student_id=s.id AND a.status='present') AS present,(SELECT COUNT(*) FROM attendance a WHERE a.student_id=s.id) AS attendance_total,(SELECT COUNT(*) FROM homework h WHERE h.student_id=s.id AND h.status='complete') AS homework_complete,(SELECT COUNT(*) FROM homework h WHERE h.student_id=s.id) AS homework_total,(SELECT COALESCE(SUM(b.points),0) FROM behaviour b WHERE b.student_id=s.id) AS behaviour_points FROM students s LEFT JOIN classes c ON c.id=s.class_id WHERE ${s.where} ORDER BY c.name,s.first_name`,...s.args);return json({items:summary});
  }

@@ -1,0 +1,44 @@
+
+/* Reward stickers: deliberately compact, one-administrator workspace. */
+.stickers-workspace{display:grid;gap:17px;max-width:1200px;margin:auto}
+.stickers-workspace .surface{box-shadow:0 2px 12px #12274b0a}
+.stickers-award-panel .surface-head{margin-bottom:14px}
+.sticker-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px;margin-bottom:23px}
+.sticker-choice{position:relative;cursor:pointer;display:flex;justify-content:center;align-items:center;padding:9px 6px;border-radius:14px;border:2px solid transparent;background:#f7f9fc;transition:background .15s,border-color .15s}
+.sticker-choice:has(input:checked){border-color:#3474c8;background:#eef6ff}
+.sticker-choice:focus-within{outline:2px solid #5a9cfa;outline-offset:2px}
+.sticker-choice input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.sticker-token{--sticker-bg:#135ba8;--sticker-fg:#fff;--sticker-border:#e4c367;border-radius:50%;aspect-ratio:1;width:154px;max-width:100%;border:5px solid var(--sticker-border);background:var(--sticker-bg);color:var(--sticker-fg);box-shadow:inset 0 0 0 2px #ffffff55,0 2px 9px #182c4b1b;text-align:center;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:12px 9px;overflow:hidden;gap:4px}
+.sticker-token .sticker-icon{font-size:35px;line-height:1}
+.sticker-token strong{font-size:14px;font-weight:900;line-height:1.15}
+.sticker-token small{font-size:10px;line-height:1.15}
+.sticker-token .sticker-stars{color:var(--sticker-border);font-size:12px;letter-spacing:2px}
+.sticker-small{width:120px;padding:9px 7px;gap:3px}
+.sticker-small .sticker-icon{font-size:27px}.sticker-small strong{font-size:11px}.sticker-small small{font-size:9px}.sticker-small .sticker-stars{font-size:9px}
+.sticker-tiny{width:64px;min-width:64px;border-width:3px;padding:5px;gap:0}
+.sticker-tiny .sticker-icon{font-size:20px}.sticker-tiny strong{font-size:7px}.sticker-tiny small,.sticker-tiny .sticker-stars{display:none}
+.stickers-form{margin-bottom:13px}
+.sticker-submit-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:15px}
+.sticker-extra>summary{cursor:pointer;display:flex;align-items:center;gap:14px;color:#203b63;list-style:none}
+.sticker-extra>summary:before{content:'+';font-size:23px;color:#3474c8}
+.sticker-extra[open]>summary:before{content:'−'}
+.sticker-extra>summary span{font-size:12px;color:#8192a9}
+.sticker-extra>form{margin-top:20px}
+.sticker-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(163px,1fr));gap:16px}
+.sticker-earned{display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 10px;border:1px solid #e0e8f2;border-radius:14px;background:#fbfdff;text-align:center}
+.sticker-earned p{line-height:1.5}
+.sticker-awards-list{display:grid;gap:8px}
+.sticker-award-row{display:flex;gap:13px;align-items:center;padding:9px 0;border-bottom:1px solid #e8eef5}
+.sticker-award-row .grow{min-width:0}
+.sticker-award-row p{line-height:1.5;margin-top:4px}
+.sticker-template-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:7px;margin:18px 0}
+.sticker-design-row{padding:12px;text-align:left;border:1px solid #e0e8f2;border-radius:9px;background:#f8faff;font-size:19px;display:flex;align-items:center;gap:8px}
+.sticker-design-row strong{font-size:12px}.sticker-design-row span{font-size:10px;color:#7b8ca0;margin-left:auto}
+.sticker-design-row:hover{background:#eef6ff}
+.sticker-revoke-dialog{border:1px solid #dce5f2;border-radius:15px;padding:24px;width:min(440px,calc(100vw - 40px));color:#253c5b}
+.sticker-revoke-dialog::backdrop{background:#081e3f9c}
+.sticker-revoke-dialog h3{font-size:20px;margin-bottom:11px}
+.sticker-revoke-dialog p{font-size:13px;line-height:1.6;color:#5f728b;margin-bottom:13px}
+.sticker-revoke-dialog textarea{width:100%;border:1px solid #ccd9e9;border-radius:8px;padding:11px;resize:vertical}
+.sticker-revoke-dialog form>div{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
+@media(max-width:650px){.sticker-pick{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.sticker-small{width:98px}.sticker-small .sticker-icon{font-size:22px}.sticker-small strong{font-size:9px}.sticker-small small{font-size:8px}.sticker-extra>summary{flex-wrap:wrap}}
