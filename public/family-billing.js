@@ -13,7 +13,7 @@
  function familyCard(group,index,payments,familyPayments,canManage){
   const balance=Number(group.balance_pence||0),paid=Number(group.paid_pence||0);
   const invoiceIds=new Set(group.lines.map(x=>x.invoice_id));
-  const history=[...familyPayments.filter(x=>x.family_invoice_id===group.family_invoice_id).map(x=>({...x,first_name:'Family payment',last_name:''})),...payments.filter(x=>invoiceIds.has(x.invoice_id)&&!x.family_batch_id)].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
+  const history=[...familyPayments.filter(x=>group.formal&&x.family_invoice_id===group.family_invoice_id).map(x=>({...x,first_name:'Family payment',last_name:'',reversalBatchId:x.id})),...payments.filter(x=>invoiceIds.has(x.invoice_id)&&!x.family_batch_id)].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
   const status=!balance?'Paid':paid?'Part paid':'Outstanding';
   // Student invoice actions live inside the family statement, not in a duplicate ledger.
   // Formal family invoices are paid through the consolidated family-payment workflow.
@@ -45,7 +45,9 @@
        ${canManage&&group.formal&&!group.requires_review&&balance?`<button type="button" class="btn smol primary" data-family-action="pay" data-index="${index}">Record family payment</button>
         <button type="button" class="btn smol white" data-family-action="cash-settle" data-index="${index}">Mark fully paid (cash)</button>
         <button type="button" class="btn smol white" data-family-action="remind" data-index="${index}">Email family statement</button>`:''}
-       ${canManage&&!group.formal?'<span class="small muted">Historical student invoices: use the student payment actions above. No new invoice has been issued.</span>':''}
+       ${canManage&&!group.formal&&balance&&!group.requires_review&&group.guardian_id?
+      '<button type="button" class="btn smol primary" data-family-action="historical-cash" data-index="'+index+'">Mark all children paid (cash)</button>':''}
+     ${canManage&&!group.formal?'<span class="small muted">Historical student invoices are retained. A family cash settlement records separate student ledger entries but sends only one consolidated receipt.</span>':''}
      </div>
      <div class="family-pay-panel" data-family-pay-panel="${index}" hidden>
        <form class="family-payment-form" data-family-payment="${index}">
@@ -58,7 +60,7 @@
        <button class="btn primary" type="submit">Confirm family payment</button>
        </form>
      </div>
-     ${history.length?`<details class="family-pay-history"><summary>Payment history (${history.length} entries)</summary><div class="table-scroll"><table class="table"><thead><tr><th>Date</th><th>Student</th><th>Method</th><th>Amount</th></tr></thead><tbody>${history.map(x=>`<tr><td>${date(String(x.created_at||'').slice(0,10))}</td><td>${safe(x.first_name)} ${safe(x.last_name)}</td><td>${safe(x.method)}</td><td>${money(x.amount_pence)}</td></tr>`).join('')}</tbody></table></div></details>`:''}
+     ${history.length?`<details class="family-pay-history"><summary>Payment history (${history.length} entries)</summary><div class="table-scroll"><table class="table"><thead><tr><th>Date</th><th>Student</th><th>Method</th><th>Amount</th>${canManage?'<th>Correction</th>':''}</tr></thead><tbody>${history.map(x=>`<tr><td>${date(String(x.created_at||'').slice(0,10))}</td><td>${safe(x.first_name)} ${safe(x.last_name)}</td><td>${safe(x.method)}</td><td>${money(x.amount_pence)}</td>${canManage?'<td><button type="button" class="btn smol outline" data-family-action="reverse-payment" data-index="'+index+'" data-payment-id="'+safe(x.reversalBatchId?'':x.id)+'" data-batch-id="'+safe(x.reversalBatchId||'')+'">Reverse</button></td>':''}</tr>`).join('')}</tbody></table></div></details>`:''}
    </div>
   </details>`;
  }
@@ -130,6 +132,28 @@
    try{
     if(action==='toggle-issue'){const panel=$('#family-issue-panel',root);panel.hidden=!panel.hidden;return;}
     if(action==='pdf'){await window.MadrasahFamilyInvoicePdf.download(group);return;}
+    if(action==='historical-cash'){
+     if(!group?.guardian_id||group.formal||group.requires_review||!group.balance_pence)return;
+     const yes=await state.confirmDialog({title:'Settle all children in cash?',message:'Confirm receipt of '+money(group.balance_pence)+' for '+group.guardian_name+' ('+month(group.period)+')?',details:'This will settle the outstanding charges for all children in this family statement. One consolidated receipt email will be attempted; no individual student receipt emails will be sent.',actionLabel:'Confirm family cash received',tone:'warning'});
+     if(!yes)return;
+     button.disabled=true;
+     const result=await state.post('/fees/families/historical-cash',{guardian_id:group.guardian_id,period:group.period,confirm:'CONFIRM FAMILY CASH RECEIVED'});
+     state.toast(result.students+' children settled · '+(result.notification_status==='sent'?'one family receipt email accepted':'email not sent; review guardian activation'));
+     await state.navigate('fees');return;
+    }
+    if(action==='reverse-payment'){
+     const paymentId=button.dataset.paymentId,batchId=button.dataset.batchId;
+     const amount=history?.find(x=>x.id===(paymentId||batchId))?.amount_pence;
+     const reason=window.prompt('Reason for correcting this recorded payment (required, 12+ characters):');
+     if(reason===null)return;
+     if(reason.trim().length<12){state.toast('Please provide a reason of at least 12 characters',true);return;}
+     const yes=await state.confirmDialog({title:'Reverse recorded payment?',message:'Reopen the balance for '+group.guardian_name+'?',details:'This removes the payment from active balances and preserves the correction in the audit log. A consolidated family payment is reversed as a whole. No automatic email is sent.',actionLabel:'Reverse recorded payment',tone:'danger',requiredText:'REVERSE'});
+     if(!yes)return;
+     button.disabled=true;
+     const result=await state.post('/payments/reverse',{payment_id:paymentId,family_batch_id:batchId,reason:reason.trim(),confirm:'REVERSE RECORDED PAYMENT'});
+     state.toast('Reversed '+money(result.amount_pence)+' · payment balance restored');
+     await state.navigate('fees');return;
+    }
     if(action==='cash-settle'){
      if(!group?.formal||group.requires_review||!group.balance_pence)return;
      const amount=Number(group.balance_pence);
