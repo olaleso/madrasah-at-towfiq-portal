@@ -111,3 +111,42 @@ test('billing month and year filter controls every Fees and Payments overview an
  assert.match(family,/selectedPeriod=''/);
  assert.match(family,/value="\$\{safe\(selectedPeriod\|\|/);
 });
+
+test('admin can reverse recorded payments with mandatory audit and family batch protection',()=>{
+ const worker=readFileSync(new URL('../src/worker.js',import.meta.url),'utf8');
+ assert.match(worker,/if\(path==='\/api\/payments\/reverse'&&method==='POST'\)/);
+ assert.match(worker,/async function reverseRecordedPayment/);
+ assert.match(worker,/REVERSE RECORDED PAYMENT/);
+ assert.match(worker,/reverse_recorded_payment/);
+ assert.match(worker,/DELETE FROM family_payment_allocations WHERE batch_id=/);
+ assert.match(worker,/DELETE FROM family_payment_batches WHERE id=/);
+ assert.match(worker,/Reverse the complete family payment/);
+ assert.match(worker,/reason.length<12/);
+});
+test('cash settles historical student charges in one batch and sends at most one family receipt',()=>{
+ const worker=readFileSync(new URL('../src/worker.js',import.meta.url),'utf8');
+ const family=readFileSync(new URL('../public/family-billing.js',import.meta.url),'utf8');
+ assert.match(worker,/if\(path==='\/api\/fees\/families\/historical-cash'&&method==='POST'\)/);
+ const fn=worker.slice(worker.indexOf('async function settleHistoricalFamilyCash('),worker.indexOf('async function reassignExistingGuardian('));
+ assert.match(fn,/groupFamilyFeeRows\(await familyLedgerRows/);
+ assert.match(fn,/await db.batch\(ops\)/);
+ assert.match(fn,/familyFinanceEmailHtml\(fresh,'receipt'/);
+ assert.doesNotMatch(fn,/financeEmailForInvoice/);
+ assert.match(family,/data-family-action="historical-cash"/);
+ assert.match(family,/data-family-action="reverse-payment"/);
+ assert.match(family,/askReversalReason/);
+ assert.match(family,/canCorrect/);
+});
+test('guardian correction checks identity, prevents formal invoice leakage and keeps an audit trail',()=>{
+ const worker=readFileSync(new URL('../src/worker.js',import.meta.url),'utf8');
+ const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ assert.match(worker,/if\(path==='\/api\/guardians\/reassign'&&method==='POST'\)/);
+ assert.match(worker,/async function reassignExistingGuardian/);
+ assert.match(worker,/VERIFY AND REASSIGN GUARDIAN/);
+ assert.match(worker,/family_invoice_lines fil/);
+ assert.match(worker,/legacy_parent_onboarding WHERE status IN/);
+ assert.match(worker,/reassign_student_guardian/);
+ assert.match(app,/data-action="guardian-reassign"/);
+ assert.match(app,/guardian-reassign-form/);
+ assert.match(worker,/Use Parents & guardians/);
+});
