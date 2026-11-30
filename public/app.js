@@ -266,7 +266,7 @@ function pendingAdmissionsPanel(){
 }
 
 function simpleAdminDashboard(){
- const roster=get('students'),pending=get('admissions').filter(x=>x.status==='pending'),unlinked=get('legacy-students').filter(x=>!x.parent_id);
+ const roster=get('students'),pending=pendingApplications(),unlinked=get('legacy-students').filter(x=>!x.parent_id);
  const quick=[
   ['students','Students','students'],['admissions','Admissions','folder'],
   ['fees','Fees & payments','cash'],['stickers','Give reward stickers','star'],
