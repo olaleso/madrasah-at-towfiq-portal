@@ -10,7 +10,7 @@
  const $=(sel,root=document)=>root.querySelector(sel);
  const $$=(sel,root=document)=>[...root.querySelectorAll(sel)];
  const sum=(groups,key)=>groups.reduce((a,g)=>a+Number(g[key]||0),0);
- function familyCard(group,index,payments,familyPayments,canManage){
+ function familyCard(group,index,payments,familyPayments,canManage,canCorrect){
   const balance=Number(group.balance_pence||0),paid=Number(group.paid_pence||0);
   const invoiceIds=new Set(group.lines.map(x=>x.invoice_id));
   const history=[...familyPayments.filter(x=>group.formal&&x.family_invoice_id===group.family_invoice_id).map(x=>({...x,first_name:'Family payment',last_name:'',reversalBatchId:x.id})),...payments.filter(x=>invoiceIds.has(x.invoice_id)&&!x.family_batch_id)].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
@@ -45,7 +45,7 @@
        ${canManage&&group.formal&&!group.requires_review&&balance?`<button type="button" class="btn smol primary" data-family-action="pay" data-index="${index}">Record family payment</button>
         <button type="button" class="btn smol white" data-family-action="cash-settle" data-index="${index}">Mark fully paid (cash)</button>
         <button type="button" class="btn smol white" data-family-action="remind" data-index="${index}">Email family statement</button>`:''}
-       ${canManage&&!group.formal&&balance&&!group.requires_review&&group.guardian_id?
+       ${canCorrect&&!group.formal&&balance&&!group.requires_review&&group.guardian_id?
       '<button type="button" class="btn smol primary" data-family-action="historical-cash" data-index="'+index+'">Mark all children paid (cash)</button>':''}
      ${canManage&&!group.formal?'<span class="small muted">Historical student invoices are retained. A family cash settlement records separate student ledger entries but sends only one consolidated receipt.</span>':''}
      </div>
@@ -60,11 +60,22 @@
        <button class="btn primary" type="submit">Confirm family payment</button>
        </form>
      </div>
-     ${history.length?`<details class="family-pay-history"><summary>Payment history (${history.length} entries)</summary><div class="table-scroll"><table class="table"><thead><tr><th>Date</th><th>Student</th><th>Method</th><th>Amount</th>${canManage?'<th>Correction</th>':''}</tr></thead><tbody>${history.map(x=>`<tr><td>${date(String(x.created_at||'').slice(0,10))}</td><td>${safe(x.first_name)} ${safe(x.last_name)}</td><td>${safe(x.method)}</td><td>${money(x.amount_pence)}</td>${canManage?'<td><button type="button" class="btn smol outline" data-family-action="reverse-payment" data-index="'+index+'" data-payment-id="'+safe(x.reversalBatchId?'':x.id)+'" data-batch-id="'+safe(x.reversalBatchId||'')+'">Reverse</button></td>':''}</tr>`).join('')}</tbody></table></div></details>`:''}
+     ${history.length?`<details class="family-pay-history"><summary>Payment history (${history.length} entries)</summary><div class="table-scroll"><table class="table"><thead><tr><th>Date</th><th>Student</th><th>Method</th><th>Amount</th>${canCorrect?'<th>Correction</th>':''}</tr></thead><tbody>${history.map(x=>`<tr><td>${date(String(x.created_at||'').slice(0,10))}</td><td>${safe(x.first_name)} ${safe(x.last_name)}</td><td>${safe(x.method)}</td><td>${money(x.amount_pence)}</td>${canCorrect?'<td><button type="button" class="btn smol outline" data-family-action="reverse-payment" data-index="'+index+'" data-payment-id="'+safe(x.reversalBatchId?'':x.id)+'" data-batch-id="'+safe(x.reversalBatchId||'')+'">Reverse</button></td>':''}</tr>`).join('')}</tbody></table></div></details>`:''}
    </div>
   </details>`;
  }
- function html({groups=[],eligible=[],payments=[],familyPayments=[],queue=[],canManage=false,selectedPeriod=''}){
+ async function askReversalReason(){
+  return new Promise(resolve=>{
+   const dialog=document.createElement('dialog');
+   dialog.setAttribute('aria-label','Correct a recorded payment');
+   dialog.style.cssText='border:1px solid #ccd6e5;border-radius:12px;padding:24px;max-width:480px;width:calc(100% - 36px);color:#213a61;background:white;box-shadow:0 20px 70px #07152d40';
+   dialog.innerHTML='<form method="dialog"><h3 style="margin:0 0 12px">Payment correction reason</h3><p style="margin-bottom:12px">Describe why this payment was wrongly recorded. The reason and original payment details will be kept in the audit log.</p><textarea name="reason" required minlength="12" maxlength="350" rows="4" style="width:100%;border:1px solid #bbc8d7;border-radius:8px;padding:10px;box-sizing:border-box"></textarea><div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px"><button value="cancel" class="btn white" type="submit" formnovalidate>Cancel</button><button value="save" class="btn primary" type="submit">Continue</button></div></form>';
+   document.body.append(dialog);
+   dialog.addEventListener('close',()=>{const result=dialog.returnValue==='save'?dialog.querySelector('textarea').value.trim():null;dialog.remove();resolve(result);},{once:true});
+   dialog.showModal();dialog.querySelector('textarea').focus();
+  });
+ }
+ function html({groups=[],eligible=[],payments=[],familyPayments=[],queue=[],canManage=false,canCorrect=false,selectedPeriod=''}){
   const queued=queue.reduce((n,x)=>['pending','failed'].includes(x.status)?n+Number(x.total||0):n,0);
   const sorted=[...groups].sort((a,b)=>String(b.period).localeCompare(String(a.period))||String(a.guardian_name).localeCompare(String(b.guardian_name)));
   const verified=eligible.filter(x=>x.eligible);
@@ -92,7 +103,7 @@
       </div><div class="family-form-actions"><button class="btn primary" type="submit">Issue family invoices</button></div></form>`:'<p class="muted">No activated, linked guardian accounts are available for family billing.</p>'}
     </div>`:''}
    ${sorted.length?`<div class="family-filter"><input id="family-billing-search" type="search" autocomplete="off" placeholder="Search guardian, student, registration or invoice" aria-label="Search family fee statements"><span id="family-billing-count">${sorted.length} families shown</span></div>
-     <div class="family-bill-list">${sorted.map((g,i)=>familyCard(g,i,payments,familyPayments,canManage)).join('')}</div>`:'<p class="muted" style="padding:20px 0">No invoices for the selected billing month. Choose a different month or year to view other charges.</p>'}
+     <div class="family-bill-list">${sorted.map((g,i)=>familyCard(g,i,payments,familyPayments,canManage,canCorrect)).join('')}</div>`:'<p class="muted" style="padding:20px 0">No invoices for the selected billing month. Choose a different month or year to view other charges.</p>'}
    </section>`;
  }
  function updateMode(root){
@@ -143,8 +154,7 @@
     }
     if(action==='reverse-payment'){
      const paymentId=button.dataset.paymentId,batchId=button.dataset.batchId;
-     const amount=history?.find(x=>x.id===(paymentId||batchId))?.amount_pence;
-     const reason=window.prompt('Reason for correcting this recorded payment (required, 12+ characters):');
+     const reason=await askReversalReason();
      if(reason===null)return;
      if(reason.trim().length<12){state.toast('Please provide a reason of at least 12 characters',true);return;}
      const yes=await state.confirmDialog({title:'Reverse recorded payment?',message:'Reopen the balance for '+group.guardian_name+'?',details:'This removes the payment from active balances and preserves the correction in the audit log. A consolidated family payment is reversed as a whole. No automatic email is sent.',actionLabel:'Reverse recorded payment',tone:'danger',requiredText:'REVERSE'});
