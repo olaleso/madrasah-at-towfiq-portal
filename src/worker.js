@@ -966,6 +966,103 @@ async function recordFamilyPayment(db,env,b,actor){
  return {ok:true,id:batchId,allocations:allocations.length,amount_pence:amount,...emailStatus};
 }
 
+
+async function reverseRecordedPayment(db,b,actor){
+ const reason=short(b.reason,350).trim();
+ if(reason.length<12)error('Explain the payment correction (at least 12 characters)',400);
+ if(b.confirm!=='REVERSE RECORDED PAYMENT')error('Explicit payment reversal confirmation required',400);
+ const pid=short(b.payment_id,100),batchId=short(b.family_batch_id,100);
+ if(!pid&&!batchId)error('Select a payment to reverse',400);
+ let payments=[],record=null;
+ if(batchId){
+  record=await first(db,'SELECT id,family_invoice_id,amount_pence,method FROM family_payment_batches WHERE id=?',batchId);
+  if(!record)error('Consolidated payment not found',404);
+  payments=await all(db,'SELECT p.id,p.invoice_id,p.amount_pence,p.method,p.student_id FROM payments p JOIN family_payment_allocations a ON a.payment_id=p.id WHERE a.batch_id=?',batchId);
+  if(!payments.length)error('Family payment allocations missing; review the record',409);
+ }else{
+  const payment=await first(db,'SELECT p.id,p.invoice_id,p.amount_pence,p.method,p.student_id,a.batch_id FROM payments p LEFT JOIN family_payment_allocations a ON a.payment_id=p.id WHERE p.id=?',pid);
+  if(!payment)error('Payment not found',404);
+  if(payment.batch_id)error('Reverse the complete family payment, not one allocation',409);
+  payments=[payment];
+ }
+ const amount=payments.reduce((n,p)=>n+Number(p.amount_pence),0);
+ const detail=JSON.stringify({reason,amount_pence:amount,method:record?.method||payments[0].method,
+  allocations:payments.map(p=>({id:p.id,student_id:p.student_id,invoice_id:p.invoice_id,amount_pence:p.amount_pence}))});
+ const ops=[db.prepare('INSERT INTO audit_log(id,actor_id,action,entity,entity_id,detail) VALUES(?,?,?,?,?,?)')
+  .bind(id(),actor.id,'reverse_recorded_payment',batchId?'family_payment':'payment',batchId||pid,detail)];
+ if(batchId){
+  ops.push(db.prepare('DELETE FROM family_payment_allocations WHERE batch_id=?').bind(batchId));
+  for(const p of payments)ops.push(db.prepare('DELETE FROM payments WHERE id=?').bind(p.id));
+  ops.push(db.prepare('DELETE FROM family_payment_batches WHERE id=?').bind(batchId));
+ }else ops.push(db.prepare('DELETE FROM payments WHERE id=?').bind(pid));
+ await db.batch(ops);
+ return {ok:true,reversed:payments.length,amount_pence:amount,notification_status:'not_sent'};
+}
+
+async function settleHistoricalFamilyCash(db,env,b,actor){
+ if(b.confirm!=='CONFIRM FAMILY CASH RECEIVED')error('Confirm that family cash has been received',400);
+ const guardianId=short(b.guardian_id,100),period=short(b.period,7);
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(period))error('Select a valid billing month',400);
+ const guardian=await first(db,"SELECT id,name,email,role,active,password_hash FROM users WHERE id=? AND role='parent'",guardianId);
+ if(!guardian)error('Choose an existing parent account',404);
+ const groups=groupFamilyFeeRows(await familyLedgerRows(db,guardianId));
+ const group=groups.find(x=>x.period===period);
+ if(!group||group.formal||group.requires_review)error('Historical family statement requires guardian review',409);
+ if(!group.balance_pence)error('Family has no outstanding balance for this month',409);
+ if(group.lines.some(x=>x.family_invoice_id))error('Formal family invoices must use consolidated family payments',409);
+ const ops=[];
+ for(const line of group.lines.filter(x=>Number(x.balance_pence)>0))
+  ops.push(db.prepare('INSERT INTO payments(id,invoice_id,student_id,amount_pence,method,reference,recorded_by) VALUES(?,?,?,?,?,?,?)')
+   .bind(id(),line.invoice_id,line.student_id,Number(line.balance_pence),'cash','Family cash received by school office',actor.id));
+ const count=ops.length;
+ ops.push(db.prepare('INSERT INTO audit_log(id,actor_id,action,entity,entity_id,detail) VALUES(?,?,?,?,?,?)')
+  .bind(id(),actor.id,'settle_historical_family_cash','users',guardianId,
+   JSON.stringify({period,amount_pence:group.balance_pence,students:count})));
+ await db.batch(ops);
+ let notification_status='not_sent';
+ try{
+  const fresh=groupFamilyFeeRows(await familyLedgerRows(db,guardianId)).find(x=>x.period===period);
+  if(fresh&&fresh.balance_pence===0&&guardian.active&&guardian.password_hash&&guardian.email){
+   const sent=await mail(env,guardian.email,'Family payment receipt | Madrasah At-Towfiq',
+    familyFinanceEmailHtml(fresh,'receipt',group.balance_pence),{replyTo:env.ADMISSIONS_EMAIL});
+   notification_status=sent.sent?'sent':'not_sent';
+  }
+ }catch(e){console.error('One family receipt could not be sent',e);}
+ return {ok:true,students:count,amount_pence:group.balance_pence,notification_status};
+}
+
+async function reassignExistingGuardian(db,b,actor){
+ if(b.confirm!=='VERIFY AND REASSIGN GUARDIAN'||b.guardianship_verified!==true)
+  error('Verify the guardian identity and authorisation before reassignment',400);
+ const reason=short(b.reason,350).trim();
+ if(reason.length<12)error('Explain the relationship correction (at least 12 characters)',400);
+ const sid=short(b.student_id,100),guardianId=short(b.guardian_id,100);
+ const child=await first(db,'SELECT s.id,s.student_no,s.first_name,s.last_name,s.parent_id,a.id AS admission_id,a.guardian_email FROM students s LEFT JOIN admissions a ON a.student_id=s.id WHERE s.id=?',sid);
+ if(!child)error('Pupil not found',404);
+ if(child.parent_id===guardianId)error('Student already belongs to this guardian',409);
+ const guardian=await first(db,'SELECT id,name,email,role,active FROM users WHERE id=?',guardianId);
+ if(!guardian||guardian.role!=='parent'||!guardian.active||!/^\S+@\S+\.\S+$/.test(guardian.email||''))
+  error('Choose an existing active parent with a valid email',409);
+ if(!child.admission_id)error('Admission contact record missing; correct it before reassignment',409);
+ const formal=await first(db,'SELECT fil.invoice_id FROM fee_invoices f JOIN family_invoice_lines fil ON fil.invoice_id=f.id WHERE f.student_id=? LIMIT 1',sid);
+ if(formal)error('A formally issued family invoice exists for this pupil. Finance must reconcile it before changing guardian access.',409);
+ const queues=await all(db,"SELECT id,student_ids_json FROM legacy_parent_onboarding WHERE status IN ('pending','failed','sending')");
+ for(const q of queues){
+  let ids;try{ids=JSON.parse(q.student_ids_json);}catch{continue;}
+  if(Array.isArray(ids)&&ids.includes(sid))error('The wrong guardian has a pending onboarding invitation. Resolve it first to prevent disclosure.',409);
+ }
+ const ops=[
+  db.prepare('UPDATE students SET parent_id=? WHERE id=?').bind(guardianId,sid),
+  db.prepare('UPDATE admissions SET guardian_name=?,guardian_email=?,updated_at=? WHERE student_id=?')
+   .bind(guardian.name,guardian.email,iso(),sid),
+  db.prepare('INSERT INTO audit_log(id,actor_id,action,entity,entity_id,detail) VALUES(?,?,?,?,?,?)')
+   .bind(id(),actor.id,'reassign_student_guardian','students',sid,
+    JSON.stringify({reason,student_no:child.student_no,old_parent_id:child.parent_id,new_parent_id:guardianId,old_email:child.guardian_email,new_email:guardian.email}))
+ ];
+ await db.batch(ops);
+ return {ok:true,student_id:sid,guardian_id:guardianId,notification_status:'not_sent'};
+}
+
 // Masjid website video curation. Uses an existing settings row: no schema changes,
 // no cross-domain access to private pupil/guardian records.
 const MASJID_VIDEO_KEY='masjid_public_videos_v1';
@@ -1979,6 +2076,9 @@ async function handle(req,env,ctx){
    await audit(db,user,'update','users',b.id);return json({ok:true});
   }
  }
+ if(path==='/api/guardians/reassign'&&method==='POST'){
+  requireRole(user,'admin');return json(await reassignExistingGuardian(db,await input(req),user));
+ }
  if(path==='/api/guardians'){
   requireRole(user,'admin','staff');
   if(method==='GET'){
@@ -2541,7 +2641,7 @@ async function handle(req,env,ctx){
   if(method==='GET'){const s=studentScope(user);return json({items:await all(db,`SELECT s.*,c.name AS class_name,u.name AS parent_name,CASE WHEN li.student_id IS NOT NULL THEN 1 ELSE 0 END AS legacy_imported,CASE WHEN li.student_id IS NOT NULL AND (s.dob IS NULL OR trim(s.dob)='' OR trim(coalesce(s.gender,''))='' OR trim(coalesce(s.phone,''))='' OR trim(coalesce(s.address,''))='' OR s.class_id IS NULL OR s.parent_id IS NULL OR li.first_aid_consent IS NULL OR li.photo_consent IS NULL) THEN 1 ELSE 0 END AS legacy_incomplete,CASE WHEN li.student_id IS NOT NULL AND (s.dob IS NULL OR trim(s.dob)='' OR trim(coalesce(s.gender,''))='' OR trim(coalesce(s.phone,''))='' OR trim(coalesce(s.address,''))='' OR li.first_aid_consent IS NULL OR li.photo_consent IS NULL) THEN 1 ELSE 0 END AS legacy_parent_incomplete,(SELECT COALESCE(SUM(points),0) FROM behaviour b WHERE b.student_id=s.id) AS behaviour_score FROM students s LEFT JOIN classes c ON c.id=s.class_id LEFT JOIN users u ON u.id=s.parent_id LEFT JOIN legacy_student_import_records li ON li.student_id=s.id WHERE ${s.where} ORDER BY s.first_name,s.last_name`,...s.args)});}
   requireRole(user,'admin','staff');const b=await input(req);
   if(method==='POST')error('New pupils must be enrolled through an accepted admission application',403);
-  if(method==='PATCH'){if(!b.id)error('Student ID required');const existing=await first(db,'SELECT * FROM students WHERE id=?',b.id);if(!existing)error('Student not found',404);const obj={...existing};for(const k of FIELDS_STUDENT)if(b[k]!==undefined)obj[k]=b[k];
+  if(method==='PATCH'){if(!b.id)error('Student ID required');const existing=await first(db,'SELECT * FROM students WHERE id=?',b.id);if(!existing)error('Student not found',404);if(b.parent_id!==undefined&&String(b.parent_id||'')!==String(existing.parent_id||''))error('Use Parents & guardians → Reassign guardian for relationship changes',409);const obj={...existing};for(const k of FIELDS_STUDENT)if(b[k]!==undefined)obj[k]=b[k];
    if(b.class_id!==undefined && !b.class_id && existing.class_id && existing.status==='active')error('Active pupils with an assigned class must be reassigned rather than unassigned.',400);
    if(b.class_id!==undefined && b.class_id!==existing.class_id && b.class_id){
     if(existing.status!=='active')error('Only active pupils can be newly assigned to a class',409);
@@ -2866,6 +2966,12 @@ async function handle(req,env,ctx){
  if(path==='/api/fees/families/email-status' && method==='GET'){
   requireRole(user,'admin','staff');
   return json({items:await all(db,'SELECT status,COUNT(*) AS total FROM family_invoice_email_queue GROUP BY status')});
+ }
+ if(path==='/api/payments/reverse'&&method==='POST'){
+  requireRole(user,'admin');return json(await reverseRecordedPayment(db,await input(req),user));
+ }
+ if(path==='/api/fees/families/historical-cash'&&method==='POST'){
+  requireRole(user,'admin');return json(await settleHistoricalFamilyCash(db,env,await input(req),user));
  }
  if(path==='/api/fees/families/issue' && method==='POST'){
   requireRole(user,'admin','staff');
