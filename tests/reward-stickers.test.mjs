@@ -61,3 +61,21 @@ test('sticker names and printable personalisation are escaped before insertion',
  assert.match(stickers,/esc\(person\|\|template\.message/);
  assert.match(stickers,/esc\(name\(s\)\)/);
 });
+
+test('simplified admin home retains original branded styling and avoids duplicate sidebar shortcuts',()=>{
+ const css=file('public/styles.css');
+ const start=app.indexOf('function simpleAdminDashboard()');
+ const end=app.indexOf('function dashboard()',start);
+ const home=app.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.match(home,/simple-admin-hero/);
+ assert.match(home,/simple-admin-kicker/);
+ assert.match(home,/simple-home-stat/);
+ assert.match(home,/simple-home-action/);
+ assert.match(home,/Give a reward sticker/);
+ assert.doesNotMatch(home,/What would you like to do\?/);
+ assert.match(css,/\.simple-admin-hero\{[^}]*background:radial-gradient/);
+ assert.match(css,/\.simple-home-action-icon\{/);
+ assert.match(css,/@media\(max-width:760px\)/);
+ assert.match(css,/\.single-admin \.top-pill/);
+});
