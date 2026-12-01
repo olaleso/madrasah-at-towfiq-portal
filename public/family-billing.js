@@ -129,7 +129,7 @@
       <button type="button" class="btn white" data-family-action="generate-current">Cancel</button></div>
     </form>
    </div>`:''}
-   <div class="family-billing-metrics"><div><small>Family statements</small><strong>${sorted.length}</strong></div><div><small>Total charges</small><strong>${money(sum(sorted,'total_pence'))}</strong></div><div><small>Recorded payments</small><strong>${money(sum(sorted,'paid_pence'))}</strong></div><div><small>Outstanding</small><strong>${money(sum(sorted,'balance_pence'))}</strong></div></div>
+
    ${canManage?`<div class="family-billing-actions"><button class="btn smol white" type="button" data-family-action="send">Send pending family invoice emails${queued?' ('+queued+')':''}</button><span class="small muted">${verified.length} verified billing families available · Unverified and unlinked guardians need review</span></div>
     <div class="family-issue-panel" id="family-issue-panel" hidden>
      <h3>Issue monthly family invoices</h3><p class="small muted">Existing invoices for the selected month are reused. A family receives one consolidated email once issued. New families must have an activated guardian account.</p>

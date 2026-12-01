@@ -574,3 +574,16 @@
 .single-admin .nav-link{padding:11px 13px;margin:2px 0}
 .single-admin .nav-group-btn{min-height:41px}
 @media(max-width:760px){.simple-admin-home{gap:14px}.simple-admin-hero{padding:29px 24px;min-height:205px}.simple-admin-hero-mark{right:5px;font-size:125px;top:55px}.simple-home-summary{grid-template-columns:1fr;gap:9px}.simple-home-stat{grid-template-columns:1fr auto;gap:5px;padding:14px 17px}.simple-home-stat-label{grid-column:1}.simple-home-stat-main{grid-row:1/3;grid-column:2;gap:11px}.simple-home-stat-main strong{font-size:24px}.simple-home-stat-icon{width:38px;height:38px}.simple-home-stat-hint{grid-column:1}.simple-home-actions{grid-template-columns:1fr}.simple-home-action{min-height:72px}.simple-admin-workflow{padding:20px}.topbar .top-user,.topbar .top-pill{display:none}}
+
+/* Reuse one financial summary. Each metric opens its own underlying ledger records. */
+.fees-metric-button{position:relative;text-align:left;cursor:pointer}
+.fees-metric-button .fees-metric-hint{display:flex;align-items:center;gap:5px;margin-top:8px;color:#2875c8;font-size:11px;font-weight:750}
+.fees-metric-button:hover,.fees-metric-button:focus-visible{border-color:#80b2e8;box-shadow:0 9px 25px #1d599626}
+.fees-metric-active{border:2px solid #377cca!important;background:#f7fbff!important}
+.fees-drilldown{margin:17px 0 20px;padding:21px 23px}
+.fees-drilldown .surface-head{margin-bottom:13px}
+.fees-drilldown-scroll{max-height:460px;overflow:auto;border:1px solid #e3eaf4;border-radius:10px}
+.fees-drilldown-scroll .table{width:100%;min-width:580px}
+.fees-drilldown-scroll .table thead th{position:sticky;top:0;background:#f5f8fc;z-index:1}
+.fees-drilldown-scroll .table td small{display:block;margin-top:4px;color:#8495a9}
+@media(max-width:650px){.fees-drilldown{padding:15px}.fees-metric-button .fees-metric-hint{font-size:10px}}
