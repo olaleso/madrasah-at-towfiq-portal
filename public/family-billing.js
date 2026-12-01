@@ -93,7 +93,12 @@
    dialog.showModal();dialog.querySelector('textarea').focus();
   });
  }
- function html({groups=[],eligible=[],payments=[],familyPayments=[],queue=[],canManage=false,canCorrect=false,selectedPeriod=''}){
+ function html({groups=[],eligible=[],payments=[],familyPayments=[],queue=[],canManage=false,canCorrect=false,selectedPeriod='',currentPeriod='',students=[],allFees=[]}){
+  const enrolled=students.filter(s=>s.status==='active');
+  const alreadyBilled=new Set(allFees.filter(f=>f.period===currentPeriod).map(f=>f.student_id));
+  const missingGuardian=enrolled.filter(s=>!s.parent_id).length;
+  const unbilled=enrolled.filter(s=>!alreadyBilled.has(s.id)).length;
+  const displayMonth=month(currentPeriod);
   const queued=queue.reduce((n,x)=>['pending','failed'].includes(x.status)?n+Number(x.total||0):n,0);
   const sorted=[...groups].sort((a,b)=>String(b.period).localeCompare(String(a.period))||String(a.guardian_name).localeCompare(String(b.guardian_name)));
   const verified=eligible.filter(x=>x.eligible);
@@ -103,8 +108,27 @@
   const perChild=selected?selected.children.map(c=>`<label class="family-child-price"><span>${safe(c.name)}<small>${safe(c.student_no)}</small></span><input name="student_fee" data-student-id="${safe(c.id)}" type="number" min="0" max="100000" step="0.01" value="30.00" aria-label="Fee for ${safe(c.name)}"></label>`).join(''):'';
   return `<section class="surface family-billing" id="family-billing">
    <div class="surface-head"><div><h3>Invoices &amp; payments</h3><p class="small muted" style="margin-top:6px">Invoices for the selected month, grouped by guardian. Expand a family to record payments, mark cash received, or download a statement.</p></div>
-    ${canManage?`<button class="btn primary" type="button" data-family-action="toggle-issue">Create family invoices</button>`:''}
+    ${canManage?`<div class="family-billing-header-actions"><button class="btn primary" type="button" data-family-action="generate-current">Generate this month’s bills</button><button class="btn white" type="button" data-family-action="toggle-issue">Family invoice options</button></div>`:''}
    </div>
+   ${canCorrect?`<div class="family-current-bills-panel" id="family-current-bills-panel" hidden>
+    <form id="family-current-bills-form">
+     <h4>Generate bills for ${safe(displayMonth)}</h4>
+     <p class="small muted">All active pupils are included, even if a guardian is not yet linked. Existing bills for this month will be kept unchanged. No emails will be sent automatically.</p>
+     <div class="family-current-bills-preview">
+      <span><strong>${enrolled.length}</strong> active pupils</span>
+      <span><strong>${unbilled}</strong> still to bill</span>
+      <span><strong>${alreadyBilled.size}</strong> already billed</span>
+      <span><strong>${missingGuardian}</strong> without linked guardian</span>
+     </div>
+     <div class="form-grid">
+      <div class="field"><label for="family-current-month-fee">Fee per pupil (£)</label>
+       <input id="family-current-month-fee" name="amount" type="number" value="30.00" min="0.01" max="100000" step="0.01" required></div>
+     </div>
+     <p class="small muted">Review any individual discounts separately using Edit charges. An unlinked pupil’s bill remains in the school ledger until their guardian is verified.</p>
+     <div class="fee-actions"><button type="submit" class="btn primary" ${unbilled?'':'disabled'}>Generate ${unbilled} outstanding bill${unbilled===1?'':'s'}</button>
+      <button type="button" class="btn white" data-family-action="generate-current">Cancel</button></div>
+    </form>
+   </div>`:''}
    <div class="family-billing-metrics"><div><small>Family statements</small><strong>${sorted.length}</strong></div><div><small>Total charges</small><strong>${money(sum(sorted,'total_pence'))}</strong></div><div><small>Recorded payments</small><strong>${money(sum(sorted,'paid_pence'))}</strong></div><div><small>Outstanding</small><strong>${money(sum(sorted,'balance_pence'))}</strong></div></div>
    ${canManage?`<div class="family-billing-actions"><button class="btn smol white" type="button" data-family-action="send">Send pending family invoice emails${queued?' ('+queued+')':''}</button><span class="small muted">${verified.length} verified billing families available · Unverified and unlinked guardians need review</span></div>
     <div class="family-issue-panel" id="family-issue-panel" hidden>
@@ -160,6 +184,12 @@
    const group=state.groups[Number(button.dataset.index)];
    try{
     if(action==='toggle-issue'){const panel=$('#family-issue-panel',root);panel.hidden=!panel.hidden;return;}
+    if(action==='generate-current'){
+     if(!state.canCorrect)return;
+     const panel=$('#family-current-bills-panel',root);
+     if(panel){panel.hidden=!panel.hidden;if(!panel.hidden)$('#family-current-month-fee',panel)?.focus();}
+     return;
+    }
     if(action==='pdf'){await window.MadrasahFamilyInvoicePdf.download(group);return;}
     if(action==='edit-charges'){
      if(!state.canCorrect||!group?.formal||group.requires_review)return;
@@ -233,6 +263,32 @@
    finally{button.disabled=false;}
   });
   root.addEventListener('submit',async e=>{
+   if(e.target.id==='family-current-bills-form'){
+    e.preventDefault();
+    if(!state.canCorrect)return;
+    const form=e.target;
+    const feeValue=Number(form.elements.amount.value);
+    const amount_pence=Math.round(feeValue*100);
+    if(!Number.isFinite(feeValue)||!Number.isSafeInteger(amount_pence)||amount_pence<1||amount_pence>10000000){
+     state.toast('Enter a valid monthly fee amount',true);return;
+    }
+    const active=state.students.filter(s=>s.status==='active');
+    const already=new Set(state.allFees.filter(f=>f.period===state.currentPeriod).map(f=>f.student_id));
+    const count=active.filter(s=>!already.has(s.id)).length;
+    if(count<1){state.toast('All active pupils already have bills for this month');return;}
+    const confirmed=await state.confirmDialog({title:'Generate this month’s student bills?',
+     message:'Create '+count+' new bill'+(count===1?'':'s')+' at '+money(amount_pence)+' each for '+month(state.currentPeriod)+'?',
+     details:'Includes all active pupils. Bills already issued for the month will not be duplicated or changed. No emails will be sent automatically.',
+     actionLabel:'Generate monthly bills',tone:'warning'});
+    if(!confirmed)return;
+    const submit=$('button[type="submit"]',form);submit.disabled=true;
+    try{
+     const result=await state.post('/fees/bulk',{mode:'all',period:state.currentPeriod,amount_pence,confirm:'ISSUE_BULK_INVOICES'});
+     state.toast(result.created+' new pupil bill'+(result.created===1?'':'s')+' generated. '+result.skipped+' existing bill'+(result.skipped===1?'':'s')+' kept unchanged.');
+     await state.navigate('fees');
+    }catch(err){state.toast(err.message,true);submit.disabled=false;}
+    return;
+   }
    if(e.target.matches('.family-charge-edit-form')){
     e.preventDefault();
     const form=e.target,index=Number(form.dataset.familyEdit),group=state.groups[index];
