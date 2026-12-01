@@ -111,7 +111,9 @@ function metrics(){
 function metricCards(items){
  return `<div class="cards four">${items.map(m=>{
  const inner=`<div class="metric-top"><span class="metric-label">${h(m.label)}</span><span class="metric-icon ${m.color}">${ico(m.icon,21)}</span></div><div class="metric-value">${h(m.value)}</div><div class="trend">${h(m.trend|| (m.label==='Active students'?'Enrolled learning community':'Up-to-date school records'))}</div>`;
- return m.page?
+ return m.feeKey?
+ `<button type="button" class="metric metric-action fees-metric-button ${S.feeMetric===m.feeKey?'fees-metric-active':''}" data-action="fee-metric" data-value="${h(m.feeKey)}" aria-expanded="${S.feeMetric===m.feeKey?'true':'false'}" aria-controls="fees-drilldown" aria-label="${h(m.label)}: ${h(m.value)}. Show underlying records">${inner}<span class="fees-metric-hint">View records ${ico('chevron',13)}</span></button>`:
+ m.page?
  `<button type="button" class="metric metric-action" data-action="${m.page==='admissions'?'admissions-queue':'nav'}" ${m.page==='admissions'?'':'data-value="'+h(m.page)+'"'} aria-label="${h(m.label)}: ${h(m.value)}. Open ${h(m.page==='legacy'?'guardian linking':'pending admissions')}">${inner}</button>`:
  `<div class="metric">${inner}</div>`;
  }).join('')}</div>`;
