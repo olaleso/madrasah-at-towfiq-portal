@@ -71,3 +71,16 @@
 .family-charge-email{display:flex;align-items:center;gap:10px;color:#2c4b70;font-size:12px;margin:12px 0 17px;cursor:pointer}
 .family-charge-email input{width:16px;height:16px;accent-color:#2475cd}
 @media(max-width:620px){.family-charge-edit-panel{padding:13px}.family-charge-edit-form input[type="number"]{width:115px}}
+
+/* Small inline current-month billing panel; no extra menu or page. */
+.family-billing-header-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.family-current-bills-panel{border:1px solid #c5daef;background:#f6faff;border-radius:12px;padding:18px 20px;margin:0 0 18px}
+.family-current-bills-panel[hidden]{display:none!important}
+.family-current-bills-panel h4{font-size:15px;color:#173a68;margin:0 0 8px}
+.family-current-bills-panel p{line-height:1.6;margin:0 0 13px}
+.family-current-bills-preview{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0 17px}
+.family-current-bills-preview span{display:flex;flex-direction:column;gap:5px;min-width:110px;padding:11px 13px;border:1px solid #dce7f4;border-radius:9px;background:white;color:#6f8198;font-size:11px}
+.family-current-bills-preview strong{font-size:19px;color:#1a3d69}
+.family-current-bills-panel .form-grid{max-width:320px;margin-bottom:10px}
+.family-current-bills-panel .fee-actions{display:flex;gap:9px;flex-wrap:wrap}
+@media(max-width:670px){.family-billing-header-actions{width:100%}.family-billing-header-actions .btn{flex:1}.family-current-bills-panel{padding:14px}.family-current-bills-preview span{flex:1}}
