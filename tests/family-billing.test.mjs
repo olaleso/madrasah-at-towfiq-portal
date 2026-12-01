@@ -150,3 +150,44 @@ test('guardian correction checks identity, prevents formal invoice leakage and k
  assert.match(app,/guardian-reassign-form/);
  assert.match(worker,/Use Parents & guardians/);
 });
+
+test('family invoice correction is admin-only, audited and recalculates charges without recording a payment',()=>{
+ const worker=readFileSync(new URL('../src/worker.js',import.meta.url),'utf8');
+ const start=worker.indexOf('async function correctFamilyInvoiceCharges(');
+ const end=worker.indexOf('async function issueFamilyInvoices(',start);
+ assert.ok(start>0&&end>start);
+ const correction=worker.slice(start,end);
+ assert.match(worker,/if\(path==='\/api\/fees\/families\/correct'&&method==='POST'\)\s*\{\s*requireRole\(user,'admin'\)/);
+ assert.match(correction,/CORRECT_FAMILY_INVOICE/);
+ assert.match(correction,/reason\.length<12/);
+ assert.match(correction,/requested\.length!==group\.lines\.length/);
+ assert.match(correction,/current!==line\.amount_pence/);
+ assert.match(correction,/newAmount<line\.paid_pence/);
+ assert.match(correction,/Number\.isSafeInteger\(newAmount\)/);
+ assert.match(correction,/UPDATE fee_invoices SET amount_pence=/);
+ assert.match(correction,/correct_family_invoice/);
+ assert.match(correction,/await db\.batch\(ops\)/);
+ assert.match(correction,/await familyIssuedStatement\(db,invoiceId\)/);
+ assert.doesNotMatch(correction,/INSERT INTO payments/);
+});
+test('one compact inline editor permits per-child changes and optional single family email',()=>{
+ const ui=readFileSync(new URL('../public/family-billing.js',import.meta.url),'utf8');
+ const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const worker=readFileSync(new URL('../src/worker.js',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../public/family-billing.css',import.meta.url),'utf8');
+ const start=worker.indexOf('async function correctFamilyInvoiceCharges(');
+ const end=worker.indexOf('async function issueFamilyInvoices(',start);
+ const correction=worker.slice(start,end);
+ assert.match(ui,/data-family-action="edit-charges"/);
+ assert.match(ui,/family-charge-edit-form/);
+ assert.match(ui,/data-original-pence/);
+ assert.match(ui,/name="reason"/);
+ assert.match(ui,/name="send_email"/);
+ assert.match(ui,/\/fees\/families\/correct/);
+ assert.match(ui,/state\.canCorrect/);
+ assert.match(app,/canCorrect:userCan\('admin'\)/);
+ assert.match(correction,/if\(b\.send_email===true\)/);
+ assert.match(correction,/await sendFamilyFinanceEmail\(db,env,invoiceId,'issued',actor\)/);
+ assert.match(correction,/UPDATE family_invoice_email_queue SET status='sent'/);
+ assert.match(css,/\.family-charge-edit-panel\[hidden\]\{display:none!important\}/);
+});
