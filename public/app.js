@@ -9,7 +9,7 @@ const cap = s=>String(s||'').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase(
 const userCan=(...roles)=>roles.includes(S.user?.role);
 const icons={home:'<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/>',students:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',clipboard:'<rect x="6" y="4" width="12" height="18" rx="2"/><path d="M9 4.5V3h6v1.5M9 11h6M9 15h6"/>',heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',cash:'<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',message:'<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8A8.5 8.5 0 0 1 12.5 20a8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/>',users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',graduation:'<path d="m2 10 10-5 10 5-10 5zM6 12v5c3 3 9 3 12 0v-5M22 10v7"/>',chart:'<path d="M3 3v18h18M7 16V9M12 16V5M17 16v-6"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1-2.8 2.8-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5v.2h-4v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1-2.8-2.8.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3v-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1 2.8-2.8.1.1a1.6 1.6 0 0 0 1.8.3 1.6 1.6 0 0 0 1-1.5V3h4v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1 2.8 2.8-.1.1a1.6 1.6 0 0 0-.3 1.8 1.6 1.6 0 0 0 1.5 1h.2v4h-.2a1.6 1.6 0 0 0-1.5 1z"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',sparkle:'<path d="m12 3 1.9 6.1L20 11l-6.1 1.9L12 19l-1.9-6.1L4 11l6.1-1.9zM19 18l.8 2.2L22 21l-2.2.8L19 24l-.8-2.2L16 21l2.2-.8z"/>',arrow:'<path d="M5 12h14m-6-6 6 6-6 6"/>',plus:'<path d="M12 5v14M5 12h14"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',close:'<path d="M18 6 6 18M6 6l12 12"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',logout:'<path d="M10 17l5-5-5-5M15 12H3M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/>',check:'<path d="m4 12 5 5L20 6"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',chevron:'<path d="m9 18 6-6-6-6"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',star:'<path d="m12 2 3 7 7 .7-5.3 4.7 1.6 7L12 18l-6.3 3.4 1.6-7L2 9.7 9 9z"/>',filter:'<path d="M4 7h16M7 12h10M10 17h4"/>',mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 6 10 8 10-8"/>',folder:'<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10H3z"/>',file:'<path d="M14 2H6a2 2 0 0 0-2 2v16h16V8zM14 2v6h6M8 13h8M8 17h6"/>',award:'<circle cx="12" cy="8" r="5"/><path d="m8 12-1 10 5-3 5 3-1-10"/>',repeat:'<path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7h.01"/>',trash:'<path d="M3 6h18M8 6V4h8v2M5 6l1 15h12l1-15M10 10v7M14 10v7"/>',edit:'<path d="M12 20H4v-8L16 0l8 8-12 12z"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',upload:'<path d="M12 17V3m-5 5 5-5 5 5M4 17v4h16v-4"/>',refresh:'<path d="M20 11a8 8 0 0 0-14-5l-3 3M3 3v6h6M4 13a8 8 0 0 0 14 5l3-3m0 6v-6h-6"/>',video:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>'};
 const ico=(name,size=18)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icons[name]||icons.star}</svg>`;
-const S={user:null,staffRole:null,familyMode:false,csrf:'',page:'dashboard',data:{},studentId:null,studentTab:'overview',filter:'',modal:null,pending:false,attendanceDate:schoolToday(),attendanceClass:'',classroomClass:'',messageThread:'',dbsStorageReady:false,authMode:'login',search:'',navOpen:{},calendarMonth:'',feePeriod:schoolToday().slice(0,7),websiteEditId:'',communityEditId:'',communityEnabled:false};
+const S={user:null,staffRole:null,familyMode:false,csrf:'',page:'dashboard',data:{},studentId:null,studentTab:'overview',filter:'',modal:null,pending:false,attendanceDate:schoolToday(),attendanceClass:'',classroomClass:'',messageThread:'',dbsStorageReady:false,authMode:'login',search:'',navOpen:{},calendarMonth:'',feePeriod:schoolToday().slice(0,7),feeMetric:'',websiteEditId:'',communityEditId:'',communityEnabled:false};
 // Keep daily work one click away. Everything else is grouped by task.
 // Daily work first; advanced tools remain available behind two closed groups.
 const PRIMARY_NAV=[
@@ -554,6 +554,53 @@ function feeTable(arr,formalIds=new Set()){
   <td>${canManage?`<div class="fee-actions">${formalIds.has(f.id)?'<span class="small muted">Use family payment and statement actions above</span>':left>0?`<button class="btn smol outline" data-action="modal" data-value="payment" data-id="${h(f.id)}">${ico('cash',14)} Record payment</button><button class="btn smol primary" data-action="cash-settle" data-id="${h(f.id)}">${ico('check',14)} Mark paid (cash)</button>${!formalIds.has(f.id)?`<button class="btn smol white" data-action="finance-notify" data-id="${h(f.id)}">${ico('mail',14)} Send statement</button>`:'<span class="small muted">Use family statement above</span>'}`:`<span class="tiny muted">${ico('check',14)} Settled</span>`}</div>`:left===0?tag('Settled','green'):`<span class="tiny muted">View in portal</span>`}</td></tr>`;
  }).join('')}</tbody></table></div>`;
 }
+
+function feeMetricDetails(kind,fees,payments,students,period,overdue){
+ const names={invoiced:'All issued student invoices',paid:'All recorded payments',
+  outstanding:'Invoices with outstanding balances',overdue:'Overdue student invoices'};
+ if(!names[kind])return '';
+ const studentById=new Map(students.map(s=>[s.id,s]));
+ const invoiceById=new Map(fees.map(f=>[f.id,f]));
+ const details=f=>{
+  const s=studentById.get(f.student_id);
+  return {student:[f.first_name||s?.first_name,f.last_name||s?.last_name].filter(Boolean).join(' ')||'Student',
+   number:s?.student_no||'',amount:Number(f.amount_pence||0),paid:Number(f.paid_pence||0),
+   due:f.due_date||'',invoice_id:f.id};
+ };
+ const dateText=v=>v?fmt(String(v).slice(0,10)):'—';
+ let rows;
+ if(kind==='paid'){
+  rows=payments.filter(p=>invoiceById.has(p.invoice_id)).map(p=>{
+   const f=details(invoiceById.get(p.invoice_id));
+   return {student:f.student,number:f.number,date:p.created_at||'',method:p.method||'Other',
+    amount:Number(p.amount_pence||0),reference:p.reference||''};
+  }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ }else{
+  const chosen=kind==='invoiced'?fees:kind==='overdue'?overdue:
+   fees.filter(f=>Number(f.amount_pence||0)>Number(f.paid_pence||0));
+  rows=chosen.map(details).sort((a,b)=>a.student.localeCompare(b.student));
+ }
+ const headings=kind==='paid'?['Student','Recorded on','Method','Reference','Payment']:
+  ['Student','Charge','Paid','Outstanding','Due'];
+ const cells=rows.map(r=>{
+  const first='<td><strong>'+h(r.student)+'</strong><small>'+h(r.number)+'</small></td>';
+  if(kind==='paid')return '<tr>'+first+'<td>'+h(dateText(r.date))+'</td><td>'+
+   h(String(r.method).replace(/_/g,' '))+'</td><td>'+h(r.reference||'—')+
+   '</td><td><strong>'+money(r.amount)+'</strong></td></tr>';
+  return '<tr>'+first+'<td>'+money(r.amount)+'</td><td>'+money(r.paid)+
+   '</td><td><strong>'+money(Math.max(0,r.amount-r.paid))+'</strong></td><td>'+h(dateText(r.due))+'</td></tr>';
+ }).join('');
+ return '<section class="surface fees-drilldown" id="fees-drilldown" aria-label="'+h(names[kind])+'">'+
+  '<div class="surface-head"><div><h3>'+h(names[kind])+'</h3><p class="small muted">'+
+  rows.length+' record'+(rows.length===1?'':'s')+' for '+h(period)+
+  '. Includes individual pupil records, even where the guardian is not linked.</p></div>'+
+  '<button class="btn white smol" data-action="fee-metric" data-value="" aria-label="Close financial details">Close</button></div>'+
+  (rows.length?'<div class="table-scroll fees-drilldown-scroll"><table class="table"><thead><tr>'+
+   headings.map(x=>'<th>'+h(x)+'</th>').join('')+'</tr></thead><tbody>'+cells+'</tbody></table></div>':
+   '<p class="small muted" style="padding:14px 0">No matching records for this billing month.</p>')+
+  '</section>';
+}
+
 function feesPage(){
  const period=/^\d{4}-(0[1-9]|1[0-2])$/.test(S.feePeriod||'')?S.feePeriod:schoolToday().slice(0,7);
  const year=period.slice(0,4),billingMonth=period.slice(5);
@@ -579,7 +626,8 @@ function feesPage(){
   </div>
   <p class="small muted" style="margin-top:12px">Viewing ${h(caption)}. Figures and invoices below apply only to this billing month. Changing the date does not create charges or change payment records.</p>
  </section>
- ${metricCards([{label:'Total invoiced',value:money(charged),icon:'cash'},{label:'Payments recorded',value:money(paid),icon:'check',color:'green'},{label:'Outstanding balance',value:money(outstanding),icon:'clock',color:'amber'},{label:'Overdue invoices',value:overdue.length,icon:'file',color:overdue.length?'amber':'green'}])}
+ ${metricCards([{label:'Total invoiced',value:money(charged),icon:'cash',feeKey:'invoiced'},{label:'Payments recorded',value:money(paid),icon:'check',color:'green',feeKey:'paid'},{label:'Outstanding balance',value:money(outstanding),icon:'clock',color:'amber',feeKey:'outstanding'},{label:'Overdue invoices',value:overdue.length,icon:'file',color:overdue.length?'amber':'green',feeKey:'overdue'}])}
+ ${feeMetricDetails(S.feeMetric,f,get('payments'),get('students'),caption,overdue)}
  ${overdue.length&&userCan('admin','staff')?`<div class="finance-attention">${ico('info',19)} <div><strong>${overdue.length} overdue invoice${overdue.length===1?'':'s'} need attention for ${h(caption)}</strong><p>Review balances below and use Send statement to contact the recorded guardian. This sends a private, non-payment-processing email.</p></div></div>`:''}
  ${window.MadrasahFamilyBilling?.html({groups,selectedPeriod:period,eligible:get('fees/families/eligible'),payments:get('payments'),familyPayments:get('fees/families/payment-history'),queue:get('fees/families/email-status'),canManage:userCan('admin','staff'),canCorrect:userCan('admin'),currentPeriod:schoolToday().slice(0,7),students:get('students'),allFees:get('fees')})||''}
 
@@ -1396,6 +1444,13 @@ function invitationNotice(result,guardianName='parent / guardian'){
 }
 function csvParse(input){const rows=[];let row=[],cell='',q=false;for(let i=0;i<input.length;i++){const c=input[i];if(c==='"'){if(q&&input[i+1]==='"'){cell+='"';i++;}else q=!q;}else if(c===','&&!q){row.push(cell);cell='';}else if((c==='\n'||c==='\r')&&!q){if(c==='\r'&&input[i+1]==='\n')i++;row.push(cell);cell='';if(row.some(v=>v.trim()))rows.push(row);row=[];}else cell+=c;}row.push(cell);if(row.some(v=>v.trim()))rows.push(row);const hdr=rows.shift()?.map(x=>x.trim().toLowerCase())||[];return rows.map(r=>Object.fromEntries(hdr.map((key,i)=>[key,(r[i]||'').trim()])));}
 async function action(a,el){const key=el.dataset.value,selectedId=el.dataset.id;
+ if(a==='fee-metric'){
+  if(S.page!=='fees')return;
+  S.feeMetric=key===S.feeMetric?'':(['invoiced','paid','outstanding','overdue'].includes(key)?key:'');
+  renderPage();
+  if(S.feeMetric)document.getElementById('fees-drilldown')?.scrollIntoView({block:'nearest',behavior:'smooth'});
+  return;
+ }
 
  if(a==='legacy-complete'){
   if(!userCan('admin','parent'))throw Error('Only administrators or linked parents can complete this profile');
@@ -2053,6 +2108,7 @@ document.addEventListener('change',async e=>{const el=e.target;if(el.id==='fees-
  const year=document.getElementById('fees-billing-year')?.value||S.feePeriod.slice(0,4);
  if(!/^\d{4}$/.test(year)||!/^(0[1-9]|1[0-2])$/.test(month))return;
  S.feePeriod=year+'-'+month;
+ S.feeMetric='';
  renderPage();return;
 }
  if(el.name==='registration_type'&&el.closest('#admission-form')){
