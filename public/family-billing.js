@@ -42,6 +42,7 @@
      <div class="family-bill-foot"><span>Family charges <b>${money(group.total_pence)}</b></span><span>Paid <b>${money(group.paid_pence)}</b></span><span>Balance <b>${money(group.balance_pence)}</b></span><span>Due ${date(group.due_date)}</span></div>
      <div class="family-bill-actions">
        <button type="button" class="btn smol outline" data-family-action="pdf" data-index="${index}">Download PDF</button>
+       ${canCorrect&&group.formal&&!group.requires_review?'<button type="button" class="btn smol white" data-family-action="edit-charges" data-index="'+index+'">Edit charges</button>':''}
        ${canManage&&group.formal&&!group.requires_review&&balance?`<button type="button" class="btn smol primary" data-family-action="pay" data-index="${index}">Record family payment</button>
         <button type="button" class="btn smol white" data-family-action="cash-settle" data-index="${index}">Mark fully paid (cash)</button>
         <button type="button" class="btn smol white" data-family-action="remind" data-index="${index}">Email family statement</button>`:''}
@@ -49,6 +50,23 @@
       '<button type="button" class="btn smol primary" data-family-action="historical-cash" data-index="'+index+'">Mark all children paid (cash)</button>':''}
      ${canManage&&!group.formal?'<span class="small muted">Historical student invoices are retained. A family cash settlement records separate student ledger entries but sends only one consolidated receipt.</span>':''}
      </div>
+     ${canCorrect&&group.formal&&!group.requires_review?`<div class="family-charge-edit-panel" data-family-edit-panel="${index}" hidden>
+       <form class="family-charge-edit-form" data-family-edit="${index}">
+        <h4>Correct family invoice charges</h4>
+        <p class="small muted">Edit each child's fee. Payments already recorded are preserved. The family balance updates automatically.</p>
+        <div class="table-scroll"><table class="table"><thead><tr><th>Student</th><th>Already paid</th><th>Correct charge (£)</th></tr></thead><tbody>
+        ${group.lines.map(line=>`<tr><td><strong>${safe(line.student_name)}</strong><small>${safe(line.student_no)}</small></td>
+         <td>${money(line.paid_pence)}</td><td><input type="number" data-invoice-id="${safe(line.invoice_id)}" data-original-pence="${Number(line.amount_pence)}"
+           name="corrected_charge" min="${(Number(line.paid_pence)/100).toFixed(2)}" max="100000.00" step="0.01"
+           value="${(Number(line.amount_pence)/100).toFixed(2)}" required aria-label="Correct charge for ${safe(line.student_name)}"></td></tr>`).join('')}
+        </tbody></table></div>
+        <div class="field"><label>Reason for correction</label><textarea name="reason" rows="2" maxlength="350" minlength="12" required
+          placeholder="e.g. Invoice was generated for three months instead of one"></textarea></div>
+        <label class="family-charge-email"><input type="checkbox" name="send_email"> Email one revised family invoice to the guardian</label>
+        <div class="fee-actions"><button class="btn smol primary" type="submit">Save corrected charges</button>
+         <button class="btn smol white" type="button" data-family-action="edit-charges" data-index="${index}">Cancel</button></div>
+       </form>
+      </div>`:''}
      <div class="family-pay-panel" data-family-pay-panel="${index}" hidden>
        <form class="family-payment-form" data-family-payment="${index}">
        <div class="form-grid">
@@ -143,6 +161,12 @@
    try{
     if(action==='toggle-issue'){const panel=$('#family-issue-panel',root);panel.hidden=!panel.hidden;return;}
     if(action==='pdf'){await window.MadrasahFamilyInvoicePdf.download(group);return;}
+    if(action==='edit-charges'){
+     if(!state.canCorrect||!group?.formal||group.requires_review)return;
+     const panel=$('[data-family-edit-panel="'+button.dataset.index+'"]',root);
+     if(panel){panel.hidden=!panel.hidden;if(!panel.hidden)panel.querySelector('input[name="corrected_charge"]')?.focus();}
+     return;
+    }
     if(action==='historical-cash'){
      if(!group?.guardian_id||group.formal||group.requires_review||!group.balance_pence)return;
      const yes=await state.confirmDialog({title:'Settle all children in cash?',message:'Confirm receipt of '+money(group.balance_pence)+' for '+group.guardian_name+' ('+month(group.period)+')?',details:'This will settle the outstanding charges for all children in this family statement. One consolidated receipt email will be attempted; no individual student receipt emails will be sent.',actionLabel:'Confirm family cash received',tone:'warning'});
@@ -209,6 +233,39 @@
    finally{button.disabled=false;}
   });
   root.addEventListener('submit',async e=>{
+   if(e.target.matches('.family-charge-edit-form')){
+    e.preventDefault();
+    const form=e.target,index=Number(form.dataset.familyEdit),group=state.groups[index];
+    if(!state.canCorrect||!group?.formal||group.requires_review)return;
+    const inputs=$('input[name="corrected_charge"]',form);
+    const charges=inputs.map(el=>({invoice_id:el.dataset.invoiceId,
+      previous_amount_pence:Number(el.dataset.originalPence),
+      amount_pence:Math.round(Number(el.value)*100)}));
+    if(charges.some((x,i)=>!Number.isFinite(Number(inputs[i].value))||!Number.isSafeInteger(x.amount_pence)||
+     x.amount_pence<Math.round(Number(inputs[i].min)*100)||x.amount_pence>10000000)){
+     state.toast('Enter valid charges that are not lower than payments already recorded',true);return;
+    }
+    const changes=charges.filter(x=>x.amount_pence!==x.previous_amount_pence);
+    if(!changes.length){state.toast('No fee changes were entered');return;}
+    const reason=form.elements.reason.value.trim();
+    if(reason.length<12){state.toast('Please explain the correction in at least 12 characters',true);return;}
+    const total=charges.reduce((sum,x)=>sum+x.amount_pence,0);
+    const sendEmail=form.elements.send_email.checked;
+    const confirmed=await state.confirmDialog({title:'Save corrected family invoice?',
+     message:'Change '+changes.length+' student charge'+(changes.length===1?'':'s')+' for '+group.guardian_name+'? New family total: '+money(total),
+     details:'This does not record a payment. Existing payments remain unchanged. '+(sendEmail?'One revised family invoice email will be attempted.':'No email will be sent.'),
+     actionLabel:'Save corrected charges',tone:'warning'});
+    if(!confirmed)return;
+    const submit=$('button[type="submit"]',form);submit.disabled=true;
+    try{
+     const result=await state.post('/fees/families/correct',{family_invoice_id:group.family_invoice_id,
+      charges,reason,send_email:sendEmail,confirm:'CORRECT_FAMILY_INVOICE'});
+     state.toast('Family invoice corrected: '+money(result.amount_pence)+' total, '+money(result.balance_pence)+' outstanding'+
+      (sendEmail?(result.notification_status==='sent'?' · revised email accepted':' · revised email not sent'):''));
+     await state.navigate('fees');
+    }catch(err){state.toast(err.message,true);submit.disabled=false;}
+    return;
+   }
    if(e.target.id==='family-issue-form'){
     e.preventDefault();const form=e.target,mode=form.elements.mode.value;
     const selected=mode==='selected'?$$('input[name="guardian_ids"]:checked',form).map(el=>el.value):[];

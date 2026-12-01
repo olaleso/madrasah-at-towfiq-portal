@@ -845,6 +845,65 @@ async function eligibleFamilyGuardians(db){
  return {items:[...byId.values()],unlinked_students:Number(missing?.n||0)};
 }
 
+// Correct existing family charges without inventing a payment or replacing the
+// invoice reference. Every affected student charge is updated together.
+async function correctFamilyInvoiceCharges(db,env,b,actor){
+ if(b.confirm!=='CORRECT_FAMILY_INVOICE')error('Confirm the family invoice correction',400);
+ const invoiceId=short(b.family_invoice_id,100);
+ if(!invoiceId)error('Select a family invoice',400);
+ const reason=short(b.reason,350).trim();
+ if(reason.length<12)error('Explain the correction (at least 12 characters)',400);
+ const requested=b.charges;
+ if(!Array.isArray(requested)||requested.length<1||requested.length>60)
+  error('Provide the fee amount for every child in the family invoice',400);
+ const group=await familyIssuedStatement(db,invoiceId);
+ if(group.requires_review)error('Review this family’s guardian links before editing charges',409);
+ if(requested.length!==group.lines.length)error('Family membership has changed. Refresh the invoice and retry.',409);
+ const expected=new Map(group.lines.map(line=>[line.invoice_id,line]));
+ const seen=new Set(),changes=[];
+ for(const raw of requested){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))error('Invalid student charge',400);
+  const line=expected.get(short(raw.invoice_id,100));
+  if(!line||seen.has(line.invoice_id))error('Unknown or repeated student invoice',409);
+  seen.add(line.invoice_id);
+  const current=Number(raw.previous_amount_pence),newAmount=Number(raw.amount_pence);
+  if(!Number.isSafeInteger(current)||current!==line.amount_pence)
+   error('An invoice charge has changed. Refresh and try again.',409);
+  if(!Number.isSafeInteger(newAmount)||newAmount<0||newAmount>10000000)
+   error('Enter a valid student charge from £0.00 to £100,000.00',400);
+  if(newAmount<line.paid_pence)
+   error(line.student_name+': revised charge cannot be lower than payments already recorded',409);
+  if(newAmount!==line.amount_pence)changes.push({line,amount_pence:newAmount});
+ }
+ if(seen.size!==group.lines.length)error('Include all children from this family invoice',409);
+ if(!changes.length)return {ok:true,changed:0,amount_pence:group.total_pence,
+  balance_pence:group.balance_pence,notification_status:'not_sent'};
+ // Preserve full before/after amounts and reason in the existing audit trail.
+ const detail=JSON.stringify({reason,period:group.period,invoice_number:group.invoice_number,
+  changes:changes.map(x=>({invoice_id:x.line.invoice_id,student_id:x.line.student_id,
+   from_pence:x.line.amount_pence,to_pence:x.amount_pence,paid_pence:x.line.paid_pence}))});
+ const ops=changes.map(x=>db.prepare('UPDATE fee_invoices SET amount_pence=? WHERE id=? AND amount_pence=?')
+  .bind(x.amount_pence,x.line.invoice_id,x.line.amount_pence));
+ ops.push(db.prepare('INSERT INTO audit_log(id,actor_id,action,entity,entity_id,detail) VALUES(?,?,?,?,?,?)')
+  .bind(id(),actor.id,'correct_family_invoice','family_invoice',invoiceId,detail));
+ const results=await db.batch(ops);
+ if(results.slice(0,changes.length).some(x=>Number(x.meta?.changes??x.changes??0)!==1))
+  error('An invoice changed while being corrected. Refresh and verify the current fees.',409);
+ const revised=await familyIssuedStatement(db,invoiceId);
+ let notification_status='not_sent';
+ if(b.send_email===true){
+  try{
+   const sent=await sendFamilyFinanceEmail(db,env,invoiceId,'issued',actor);
+   notification_status=sent.notification_status;
+   if(sent.notification_status==='sent'){
+    await run(db,"UPDATE family_invoice_email_queue SET status='sent',sent_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE family_invoice_id=? AND status IN ('pending','failed')",invoiceId);
+   }
+  }catch(err){console.error('Could not send corrected family invoice',err);}
+ }
+ return {ok:true,changed:changes.length,amount_pence:revised.total_pence,
+  balance_pence:revised.balance_pence,notification_status};
+}
+
 async function issueFamilyInvoices(db,env,b,actor){
  if(b.confirm!=='ISSUE_FAMILY_INVOICES')error('Confirm family invoice issue',400);
  if(!['one','selected','all'].includes(b.mode))error('Choose one, selected or all eligible families',400);
@@ -2972,6 +3031,10 @@ async function handle(req,env,ctx){
  }
  if(path==='/api/fees/families/historical-cash'&&method==='POST'){
   requireRole(user,'admin');return json(await settleHistoricalFamilyCash(db,env,await input(req),user));
+ }
+ if(path==='/api/fees/families/correct'&&method==='POST'){
+  requireRole(user,'admin');
+  return json(await correctFamilyInvoiceCharges(db,env,await input(req),user));
  }
  if(path==='/api/fees/families/issue' && method==='POST'){
   requireRole(user,'admin','staff');
