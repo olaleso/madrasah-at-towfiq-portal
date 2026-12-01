@@ -108,7 +108,7 @@
   const perChild=selected?selected.children.map(c=>`<label class="family-child-price"><span>${safe(c.name)}<small>${safe(c.student_no)}</small></span><input name="student_fee" data-student-id="${safe(c.id)}" type="number" min="0" max="100000" step="0.01" value="30.00" aria-label="Fee for ${safe(c.name)}"></label>`).join(''):'';
   return `<section class="surface family-billing" id="family-billing">
    <div class="surface-head"><div><h3>Invoices &amp; payments</h3><p class="small muted" style="margin-top:6px">Invoices for the selected month, grouped by guardian. Expand a family to record payments, mark cash received, or download a statement.</p></div>
-    ${canManage?`<div class="family-billing-header-actions"><button class="btn primary" type="button" data-family-action="generate-current">Generate this month’s bills</button><button class="btn white" type="button" data-family-action="toggle-issue">Family invoice options</button></div>`:''}
+    ${canManage?`<div class="family-billing-header-actions">${canCorrect?'<button class="btn primary" type="button" data-family-action="generate-current">Generate this month’s bills</button>':''}<button class="btn white" type="button" data-family-action="toggle-issue">Family invoice options</button></div>`:''}
    </div>
    ${canCorrect?`<div class="family-current-bills-panel" id="family-current-bills-panel" hidden>
     <form id="family-current-bills-form">
