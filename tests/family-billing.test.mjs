@@ -213,3 +213,33 @@ test('single current-month billing action includes all enrolled pupils and skips
  assert.match(worker,/INSERT OR IGNORE INTO fee_invoices/);
  assert.match(worker,/selected:targets\.length,created,skipped:targets\.length-created/);
 });
+
+test('fee page has only one set of four financial tiles with accessible record drilldowns',()=>{
+ const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const family=readFileSync(new URL('../public/family-billing.js',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../public/styles.css',import.meta.url),'utf8');
+ const page=app.slice(app.indexOf('function feesPage(){'),app.indexOf('const compliancePolicyCategories='));
+ assert.doesNotMatch(family,/class="family-billing-metrics"/);
+ assert.match(page,/feeKey:'invoiced'/);
+ assert.match(page,/feeKey:'paid'/);
+ assert.match(page,/feeKey:'outstanding'/);
+ assert.match(page,/feeKey:'overdue'/);
+ assert.match(page,/feeMetricDetails\(S\.feeMetric,f,get\('payments'\),get\('students'\),caption,overdue\)/);
+ assert.match(app,/data-action="fee-metric"/);
+ assert.match(app,/aria-expanded=/);
+ assert.match(app,/aria-controls="fees-drilldown"/);
+ assert.match(app,/if\(a==='fee-metric'\)/);
+ assert.match(app,/S\.feeMetric=''/);
+ assert.match(css,/\.fees-drilldown-scroll/);
+});
+test('fee detail panel includes all current period invoice lines and payment allocations, not only linked families',()=>{
+ const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const detail=app.slice(app.indexOf('function feeMetricDetails('),app.indexOf('function feesPage(){'));
+ assert.match(detail,/invoiceById=new Map\(fees\.map/);
+ assert.match(detail,/payments\.filter\(p=>invoiceById\.has\(p\.invoice_id\)\)/);
+ assert.match(detail,/kind==='invoiced'\?fees:kind==='overdue'\?overdue/);
+ assert.match(detail,/Number\(f\.amount_pence\|\|0\)>Number\(f\.paid_pence\|\|0\)/);
+ assert.match(detail,/rows\.length/);
+ assert.match(detail,/thead/);
+ assert.doesNotMatch(detail,/guardian_id===/);
+});
