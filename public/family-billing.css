@@ -57,3 +57,17 @@
  .family-filter{align-items:stretch;flex-direction:column}
  .family-child-price{align-items:flex-start}
 }
+
+/* One uncomplicated inline correction editor; no extra navigation. */
+.family-charge-edit-panel{margin:15px 0 5px;padding:20px;background:#f7faff;border:1px solid #c8dcf2;border-radius:12px}
+.family-charge-edit-panel[hidden]{display:none!important}
+.family-charge-edit-form h4{color:#1b3b68;font-size:15px;margin:0 0 5px}
+.family-charge-edit-form>p{margin:0 0 15px;line-height:1.55}
+.family-charge-edit-form .table-scroll{margin-bottom:16px}
+.family-charge-edit-form input[type="number"]{width:145px;max-width:100%;padding:9px 11px;border:1px solid #cbd9e9;border-radius:8px;background:#fff;color:#203d61}
+.family-charge-edit-form .field{margin:0 0 12px}
+.family-charge-edit-form .field label{display:block;font-size:12px;font-weight:750;margin-bottom:6px;color:#23476b}
+.family-charge-edit-form textarea{width:100%;resize:vertical;min-height:70px;border:1px solid #cbd9e9;border-radius:8px;padding:11px;background:#fff;color:#203d61}
+.family-charge-email{display:flex;align-items:center;gap:10px;color:#2c4b70;font-size:12px;margin:12px 0 17px;cursor:pointer}
+.family-charge-email input{width:16px;height:16px;accent-color:#2475cd}
+@media(max-width:620px){.family-charge-edit-panel{padding:13px}.family-charge-edit-form input[type="number"]{width:115px}}
