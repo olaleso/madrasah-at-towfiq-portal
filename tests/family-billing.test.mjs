@@ -191,3 +191,25 @@ test('one compact inline editor permits per-child changes and optional single fa
  assert.match(correction,/UPDATE family_invoice_email_queue SET status='sent'/);
  assert.match(css,/\.family-charge-edit-panel\[hidden\]\{display:none!important\}/);
 });
+
+test('single current-month billing action includes all enrolled pupils and skips existing charges',()=>{
+ const ui=readFileSync(new URL('../public/family-billing.js',import.meta.url),'utf8');
+ const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const worker=readFileSync(new URL('../src/worker.js',import.meta.url),'utf8');
+ assert.match(ui,/Generate this month’s bills/);
+ assert.match(ui,/id="family-current-bills-form"/);
+ assert.match(ui,/currentPeriod=''/);
+ assert.match(ui,/alreadyBilled=new Set\(allFees\.filter\(f=>f\.period===currentPeriod\)/);
+ assert.match(ui,/students\.filter\(s=>s\.status==='active'\)/);
+ assert.match(ui,/missingGuardian=enrolled\.filter\(s=>!s\.parent_id\)/);
+ assert.match(ui,/mode:'all',period:state\.currentPeriod,amount_pence,confirm:'ISSUE_BULK_INVOICES'/);
+ assert.match(ui,/count<1/);
+ assert.match(ui,/No emails will be sent automatically/);
+ assert.match(app,/currentPeriod:schoolToday\(\)\.slice\(0,7\)/);
+ assert.match(app,/students:get\('students'\),allFees:get\('fees'\)/);
+ assert.match(worker,/if\(path==='\/api\/fees\/bulk' && method==='POST'\)/);
+ assert.match(worker,/requireRole\(user,'admin','staff'\)/);
+ assert.match(worker,/const roster=await all\(db,"SELECT id FROM students WHERE status='active'/);
+ assert.match(worker,/INSERT OR IGNORE INTO fee_invoices/);
+ assert.match(worker,/selected:targets\.length,created,skipped:targets\.length-created/);
+});
