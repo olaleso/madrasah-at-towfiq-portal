@@ -291,35 +291,50 @@
    }
    if(e.target.matches('.family-charge-edit-form')){
     e.preventDefault();
-    const form=e.target,index=Number(form.dataset.familyEdit),group=state.groups[index];
-    if(!state.canCorrect||!group?.formal||group.requires_review)return;
-    const inputs=$('input[name="corrected_charge"]',form);
-    const charges=inputs.map(el=>({invoice_id:el.dataset.invoiceId,
-      previous_amount_pence:Number(el.dataset.originalPence),
-      amount_pence:Math.round(Number(el.value)*100)}));
-    if(charges.some((x,i)=>!Number.isFinite(Number(inputs[i].value))||!Number.isSafeInteger(x.amount_pence)||
-     x.amount_pence<Math.round(Number(inputs[i].min)*100)||x.amount_pence>10000000)){
-     state.toast('Enter valid charges that are not lower than payments already recorded',true);return;
-    }
-    const changes=charges.filter(x=>x.amount_pence!==x.previous_amount_pence);
-    if(!changes.length){state.toast('No fee changes were entered');return;}
-    const reason=form.elements.reason.value.trim();
-    if(reason.length<12){state.toast('Please explain the correction in at least 12 characters',true);return;}
-    const total=charges.reduce((sum,x)=>sum+x.amount_pence,0);
-    const sendEmail=form.elements.send_email.checked;
-    const confirmed=await state.confirmDialog({title:'Save corrected family invoice?',
-     message:'Change '+changes.length+' student charge'+(changes.length===1?'':'s')+' for '+group.guardian_name+'? New family total: '+money(total),
-     details:'This does not record a payment. Existing payments remain unchanged. '+(sendEmail?'One revised family invoice email will be attempted.':'No email will be sent.'),
-     actionLabel:'Save corrected charges',tone:'warning'});
-    if(!confirmed)return;
-    const submit=$('button[type="submit"]',form);submit.disabled=true;
+    const form=e.target;
+    const submit=$('button[type="submit"]',form);
+    if(submit?.disabled)return;
     try{
+     const index=Number(form.dataset.familyEdit),group=state.groups[index];
+     if(!state.canCorrect||!group?.formal||group.requires_review)
+      throw Error('This invoice is no longer available to edit. Refresh the page and try again.');
+     // $$ returns ALL fee inputs. Using $ here returns one element, causing
+     // an uncaught inputs.map TypeError and a completely silent save failure.
+     const inputs=$$('input[name="corrected_charge"]',form);
+     if(inputs.length!==group.lines.length||!inputs.length)
+      throw Error('The student invoice list has changed. Refresh the page before saving.');
+     const charges=inputs.map(el=>({
+      invoice_id:el.dataset.invoiceId,
+      previous_amount_pence:Number(el.dataset.originalPence),
+      amount_pence:Math.round(Number(el.value)*100)
+     }));
+     if(charges.some((x,i)=>!Number.isFinite(Number(inputs[i].value))||!Number.isSafeInteger(x.amount_pence)||
+      !Number.isSafeInteger(x.previous_amount_pence)||
+      x.amount_pence<Math.round(Number(inputs[i].min)*100)||x.amount_pence>10000000))
+      throw Error('Enter valid charges that are not lower than payments already recorded.');
+     const changes=charges.filter(x=>x.amount_pence!==x.previous_amount_pence);
+     if(!changes.length){state.toast('No fee changes were entered');return;}
+     const reason=form.elements.reason.value.trim();
+     if(reason.length<12)throw Error('Please explain the correction in at least 12 characters.');
+     const total=charges.reduce((sum,x)=>sum+x.amount_pence,0);
+     const sendEmail=form.elements.send_email.checked;
+     const confirmed=await state.confirmDialog({title:'Save corrected family invoice?',
+      message:'Change '+changes.length+' student charge'+(changes.length===1?'':'s')+' for '+group.guardian_name+'? New family total: '+money(total),
+      details:'This does not record a payment. Existing payments remain unchanged. '+(sendEmail?'One revised family invoice email will be attempted.':'No email will be sent.'),
+      actionLabel:'Save corrected charges',tone:'warning'});
+     if(!confirmed)return;
+     submit.disabled=true;
      const result=await state.post('/fees/families/correct',{family_invoice_id:group.family_invoice_id,
       charges,reason,send_email:sendEmail,confirm:'CORRECT_FAMILY_INVOICE'});
      state.toast('Family invoice corrected: '+money(result.amount_pence)+' total, '+money(result.balance_pence)+' outstanding'+
       (sendEmail?(result.notification_status==='sent'?' · revised email accepted':' · revised email not sent'):''));
      await state.navigate('fees');
-    }catch(err){state.toast(err.message,true);submit.disabled=false;}
+    }catch(err){
+     console.error('Family invoice correction failed:',err);
+     state.toast(err?.message||'Unable to save corrected charges. Please try again.',true);
+    }finally{
+     if(submit?.isConnected)submit.disabled=false;
+    }
     return;
    }
    if(e.target.id==='family-issue-form'){
