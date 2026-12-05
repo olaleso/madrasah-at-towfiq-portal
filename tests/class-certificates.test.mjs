@@ -83,3 +83,46 @@ test('client exports single or batch A4 landscape PDF with independent pages and
  assert.equal((body.match(/\/Subtype \/Image/g)||[]).length,2);
  assert.match(body,/startxref\n\d+\n%%EOF/);
 });
+
+test('refined class certificate keeps readable details within the A4-safe frame',()=>{
+ const labels=[],calls=[];
+ const ctx={
+  createLinearGradient:()=>({addColorStop(){}}),
+  fillRect:(...args)=>calls.push({type:'fillRect',args}),
+  strokeRect:(...args)=>calls.push({type:'strokeRect',args}),
+  beginPath(){},moveTo(){},lineTo(){},stroke(){},
+  quadraticCurveTo(){},save(){},restore(){},translate(){},scale(){},rotate(){},
+  roundRect(){},fill(){},
+  drawImage:(...args)=>calls.push({type:'logo',args}),
+  fillText:(value,x,y)=>labels.push({value,x,y}),
+  measureText:value=>({width:String(value).length*28}),
+  set font(value){this.currentFont=value;},get font(){return this.currentFont;}
+ };
+ const context={window:{},Blob,TextEncoder,Uint8Array,console,
+  document:{createElement:type=>{
+   assert.equal(type,'canvas');
+   return {width:0,height:0,getContext:()=>ctx};
+  }}};
+ vm.runInNewContext(code,context,{timeout:1000});
+ const record={
+  student_name:'Aadla Khair',class_name:'Girls Senior',
+  graduation_date:'2026-12-05',academic_year:'2026/2027',
+  reference:'MATT-COMP-2026-A3D87C1454B9'
+ };
+ const canvas=context.window.MadrasahClassCertificates.renderCertificate(record,{});
+ assert.equal(canvas.width,1600);assert.equal(canvas.height,1131);
+ assert.ok(labels.some(x=>x.value==='MADRASAH AT-TOWFIQ'));
+ assert.ok(labels.some(x=>x.value==='مدرسة التوفيق'));
+ for(const value of [record.student_name,record.class_name,record.academic_year,'05 / 12 / 2026']){
+  assert.ok(labels.some(x=>x.value===value),'Missing '+value);
+ }
+ const ref=labels.find(x=>x.value.includes(record.reference));
+ assert.ok(ref&&ref.y<1090&&ref.y>1030,'Reference must be safely above bottom margin');
+ assert.ok(labels.every(x=>x.y>=80&&x.y<=1090),'All text is within safe page area');
+ assert.ok(labels.some(x=>x.value==='ADMINISTRATOR SIGNATURE'));
+ const logo=calls.find(x=>x.type==='logo');
+ assert.ok(logo,'Official logo is preserved');
+ assert.ok(calls.some(x=>x.type==='strokeRect'&&x.args[0]===32),'Elegant inset frame should replace the old oval');
+ assert.doesNotMatch(code.slice(code.indexOf('function frame('),code.indexOf('async function logoImage(')),
+  /lineTo\(282,0\)|bezierCurveTo\(206,36/,'Old oversized corner-filled arcs must not return');
+});
