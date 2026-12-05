@@ -247,7 +247,7 @@ test('fee detail panel includes all current period invoice lines and payment all
 test('Edit charges submits every child invoice and displays API failures instead of silently stopping',async()=>{
  const {runInNewContext}=await import('node:vm');
  const ui=readFileSync(new URL('../public/family-billing.js',import.meta.url),'utf8');
- let submitHandler,request,wasNavigated=false;
+ let submitHandler,request,wasNavigated=false,failRequest=false;
  const notices=[];
  const inputs=[
   {dataset:{invoiceId:'inv-1',originalPence:'9000'},value:'30.00',min:'0.00'},
@@ -272,7 +272,7 @@ test('Edit charges submits every child invoice and displays API failures instead
   groups:[{formal:true,requires_review:false,period:'2026-12',guardian_name:'Example Parent',
    family_invoice_id:'family-1',lines:[{invoice_id:'inv-1'},{invoice_id:'inv-2'}]}],
   canCorrect:true,
-  post:async(url,data)=>{request={url,data};return {ok:true,amount_pence:6000,balance_pence:6000,notification_status:'not_sent'};},
+  post:async(url,data)=>{if(failRequest)throw Error('Server could not save changes');request={url,data};return {ok:true,amount_pence:6000,balance_pence:6000,notification_status:'not_sent'};},
   confirmDialog:async()=>true,
   toast:(message,bad)=>notices.push({message,bad}),
   navigate:async()=>{wasNavigated=true;}
@@ -290,7 +290,7 @@ test('Edit charges submits every child invoice and displays API failures instead
  assert.equal(wasNavigated,true);
  assert.match(notices.at(-1).message,/Family invoice corrected/);
  assert.equal(submit.disabled,false);
- context.post=async()=>{throw Error('Server could not save changes');};
+ failRequest=true;
  notices.length=0;wasNavigated=false;
  await submitHandler({target:form,preventDefault:()=>{}});
  assert.equal(wasNavigated,false);
