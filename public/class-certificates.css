@@ -1,0 +1,27 @@
+
+/* Class completion certificates: one administrator, no wizard or extra menus. */
+.completion-studio{max-width:1220px;margin:auto;display:grid;gap:20px}
+.completion-issue-panel{padding:24px 26px}
+.completion-controls{display:grid;grid-template-columns:1fr 1.2fr .8fr .8fr;gap:15px;margin:18px 0}
+.completion-controls .field{min-width:0}
+.completion-controls .field label{display:block;font-size:12px;color:#29496d;font-weight:800;margin-bottom:7px}
+.completion-controls input,.completion-controls select{width:100%;padding:11px 12px;background:#fff;color:#1d375b;border:1px solid #d6e0ec;border-radius:9px;font:inherit;font-size:13px}
+.completion-select-line{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:12px 4px;border-bottom:1px solid #e3eaf3}
+.completion-select-line label{display:flex;gap:9px;align-items:center;cursor:pointer;color:#24486e;font-size:12px;font-weight:750}
+.completion-select-line strong{color:#386fa8;font-size:12px}
+.completion-student-list{max-height:385px;overflow:auto}
+.completion-student-row{display:flex;align-items:center;gap:14px;padding:12px 8px;border-bottom:1px solid #edf1f7;cursor:pointer}
+.completion-student-row:hover{background:#f5f9ff}
+.completion-student-row[hidden]{display:none}
+.completion-student-row input,.completion-confirm input,.completion-select-line input{width:17px;height:17px;flex:none;accent-color:#236fca}
+.completion-student-name{flex:1;min-width:0;display:grid;gap:3px;color:#17385d;font-size:13px}
+.completion-student-name small{color:#8493a7;font-size:11px}
+.completion-student-class{font-size:12px;font-weight:650;color:#315d8e;white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.completion-student-row:has(input:disabled){opacity:.58;cursor:not-allowed}
+.completion-actions{border-top:1px solid #e3eaf3;margin-top:9px;padding-top:19px;display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+.completion-confirm{display:flex;gap:9px;align-items:center;font-size:12px;color:#2b4e71;flex:1 1 340px;cursor:pointer}
+.completion-actions>p{flex-basis:100%;line-height:1.5;margin:0}
+.completion-archive-table td small{display:block;margin-top:5px;color:#8897ab;font-size:11px}
+.completion-studio .surface-head input[type="search"]{min-width:220px;max-width:290px;padding:10px;border:1px solid #d9e4f0;border-radius:9px;font-size:12px}
+@media(max-width:930px){.completion-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:610px){.completion-issue-panel{padding:16px}.completion-controls{grid-template-columns:1fr}.completion-student-class{max-width:40%;font-size:11px}.completion-studio .surface-head input[type="search"]{width:100%;max-width:none}.completion-actions>.btn{width:100%}}
