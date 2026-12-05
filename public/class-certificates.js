@@ -49,60 +49,98 @@
    '</div>';
  }
  function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);}
- function ornament(ctx,x,y,size,flipX=1,flipY=1){
-  ctx.save();ctx.translate(x,y);ctx.scale(flipX,flipY);ctx.strokeStyle='#d4a23e';ctx.lineWidth=3;ctx.globalAlpha=.75;
-  for(let i=0;i<7;i++){ctx.save();ctx.rotate(i*Math.PI/14);ctx.strokeRect(26+i*6,20+i*6,54,54);ctx.restore();}
-  ctx.beginPath();ctx.arc(12,12,size*.56,0,Math.PI*.51);ctx.stroke();ctx.restore();
+ // Small restrained corner ornaments replace the former giant navy
+ // scallops, leaving the certificate interior light and uncluttered.
+ function cornerMotif(ctx,x,y,sx,sy){
+  ctx.save();ctx.translate(x,y);ctx.scale(sx,sy);
+  ctx.strokeStyle='#c99a40';ctx.lineWidth=2.6;ctx.globalAlpha=.86;
+  for(let i=0;i<3;i++){
+   ctx.save();ctx.translate(49,49);ctx.rotate(i*Math.PI/6);
+   ctx.strokeRect(-24,-24,48,48);ctx.restore();
+  }
+  ctx.beginPath();ctx.moveTo(0,98);ctx.quadraticCurveTo(73,95,98,0);ctx.stroke();
+  ctx.strokeStyle='#e1c587';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.moveTo(0,115);ctx.quadraticCurveTo(92,101,115,0);ctx.stroke();
+  ctx.restore();
  }
  function centred(ctx,text,x,y,base=36,maxWidth=1280,font='Georgia,serif',weight='normal'){
   const value=String(text||'');let sz=base;
-  do{ctx.font=weight+' '+sz+'px '+font; if(ctx.measureText(value).width<=maxWidth||sz<=23)break;sz-=2;}while(sz>22);
+  do{ctx.font=weight+' '+sz+'px '+font;if(ctx.measureText(value).width<=maxWidth||sz<=23)break;sz-=2;}while(sz>22);
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(value,x,y,maxWidth);
  }
+ function thinRule(ctx,x1,x2,y,colour='#cb9d44'){
+  ctx.strokeStyle=colour;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x1,y);ctx.lineTo(x2,y);ctx.stroke();
+ }
+ function diamond(ctx,x,y,size=8){
+  ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);
+  ctx.fillStyle='#c89b43';ctx.fillRect(-size/2,-size/2,size,size);ctx.restore();
+ }
  function frame(ctx){
-  const background=ctx.createLinearGradient(0,0,W,H);background.addColorStop(0,'#fffcf4');background.addColorStop(1,'#fffefd');
+  const background=ctx.createLinearGradient(0,0,W,H);
+  background.addColorStop(0,'#fffdf8');background.addColorStop(.55,'#fffefa');
+  background.addColorStop(1,'#fbf7ed');
   ctx.fillStyle=background;ctx.fillRect(0,0,W,H);
-  ctx.fillStyle='#072653';ctx.fillRect(0,0,W,23);ctx.fillRect(0,H-23,W,23);ctx.fillRect(0,0,23,H);ctx.fillRect(W-23,0,23,H);
-  ctx.strokeStyle='#d2a13e';ctx.lineWidth=8;ctx.strokeRect(28,28,W-56,H-56);
-  ctx.strokeStyle='#e6c788';ctx.lineWidth=3;ctx.strokeRect(41,41,W-82,H-82);
-  ctx.strokeStyle='#e8d6ad';ctx.lineWidth=1;ctx.strokeRect(64,64,W-128,H-128);
-  ctx.fillStyle='#0a3971';
-  for(const [x,y,h,v] of [[27,27,1,1],[W-27,27,-1,1],[27,H-27,1,-1],[W-27,H-27,-1,-1]]){
-   ctx.save();ctx.translate(x,y);ctx.scale(h,v);
-   ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(282,0);ctx.bezierCurveTo(206,36,139,71,105,122);
-   ctx.bezierCurveTo(68,157,35,221,0,291);ctx.closePath();ctx.fill();
-   ornament(ctx,0,0,170);ctx.restore();
-  }
+  // All borders remain within the printable area; no large oval or corner fills.
+  ctx.fillStyle='#0a2b59';
+  ctx.fillRect(0,0,W,17);ctx.fillRect(0,H-17,W,17);
+  ctx.fillRect(0,0,17,H);ctx.fillRect(W-17,0,17,H);
+  ctx.strokeStyle='#cda049';ctx.lineWidth=6;ctx.strokeRect(32,32,W-64,H-64);
+  ctx.strokeStyle='#e4c98b';ctx.lineWidth=2;ctx.strokeRect(46,46,W-92,H-92);
+  ctx.strokeStyle='#efe3c8';ctx.lineWidth=1;ctx.strokeRect(63,63,W-126,H-126);
+  cornerMotif(ctx,64,64,1,1);
+  cornerMotif(ctx,W-64,64,-1,1);
+  cornerMotif(ctx,64,H-64,1,-1);
+  cornerMotif(ctx,W-64,H-64,-1,-1);
  }
  function drawCertificate(record,logo){
   const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
   const ctx=canvas.getContext('2d',{alpha:false});frame(ctx);
-  if(logo)ctx.drawImage(logo,(W-175)/2,70,175,175);
-  ctx.fillStyle='#081e48';centred(ctx,'MADRASAH AT-TOWFIQ',W/2,275,58,1100,'Georgia,serif','bold');
-  ctx.fillStyle='#113d77';centred(ctx,'مدرسة التوفيق',W/2,333,38,900,'"Traditional Arabic","Amiri",serif');
-  ctx.strokeStyle='#c79a3f';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(240,372);ctx.lineTo(1360,372);ctx.stroke();
-  // Navy-and-gold central ribbon inspired by the approved certificate.
-  const ribbon=ctx.createLinearGradient(235,0,1365,0);ribbon.addColorStop(0,'#123d7a');ribbon.addColorStop(.5,'#061b48');ribbon.addColorStop(1,'#123d7a');
-  roundRect(ctx,215,398,1170,94,18);ctx.fillStyle=ribbon;ctx.fill();ctx.strokeStyle='#c79a3f';ctx.lineWidth=7;ctx.stroke();
-  ctx.fillStyle='#f7d891';centred(ctx,'Certificate of Completion',W/2,445,63,1070,'Georgia,serif','bold');
-  ctx.fillStyle='#122750';centred(ctx,'This is to certify that',W/2,548,38,1100);
-  ctx.fillStyle='#092b64';centred(ctx,record.student_name,W/2,641,74,1210,'"Segoe Script","Georgia",serif','bold');
-  ctx.strokeStyle='#c79a3f';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(325,689);ctx.lineTo(1275,689);ctx.stroke();
-  ctx.fillStyle='#14284c';centred(ctx,'has successfully completed the requirements of',W/2,745,32,1200);
-  ctx.fillStyle='#062956';centred(ctx,record.class_name,W/2,816,52,1100,'Georgia,serif','bold');
-  ctx.fillStyle='#1d355e';centred(ctx,'at Madrasah At-Towfiq',W/2,870,29);
-  ctx.fillStyle='#3d4564';centred(ctx,'In recognition of dedication, learning and exemplary Islamic character.',W/2,918,24,1280,'Georgia,serif');
-  // Decorative seal is emblematic only: no fabricated signature.
-  ctx.strokeStyle='#c79a3f';ctx.lineWidth=5;ctx.beginPath();ctx.arc(1430,796,62,0,Math.PI*2);ctx.stroke();
-  ctx.strokeStyle='#d8b968';ctx.lineWidth=3;ctx.beginPath();ctx.arc(1430,796,53,0,Math.PI*2);ctx.stroke();
-  ctx.fillStyle='#c99d3d';centred(ctx,'✦',1430,792,52,100);
-  ctx.fillStyle='#082a55';centred(ctx,'AT-TOWFIQ',1430,830,15,120,'Georgia,serif','bold');
-  ctx.strokeStyle='#19375c';ctx.lineWidth=2;
-  ctx.beginPath();ctx.moveTo(210,1021);ctx.lineTo(655,1021);ctx.moveTo(960,1021);ctx.lineTo(1390,1021);ctx.stroke();
-  ctx.fillStyle='#0b264f';
-  centred(ctx,'Date of graduation: '+formatDate(record.graduation_date),432,994,23,530);
-  centred(ctx,'Madrasah Administrator',1175,1046,25,460);
-  centred(ctx,'Certificate No: '+record.reference+'     •     Academic year: '+record.academic_year,W/2,1090,20,1240);
+  // Use the existing official blue emblem; no artificial school crest or seal.
+  if(logo)ctx.drawImage(logo,(W-212)/2,66,212,212);
+  ctx.fillStyle='#0b2855';
+  centred(ctx,'MADRASAH AT-TOWFIQ',W/2,280,54,1130,'Georgia,"Times New Roman",serif','bold');
+  ctx.fillStyle='#144379';
+  centred(ctx,'مدرسة التوفيق',W/2,328,37,980,'"Traditional Arabic","Amiri",serif');
+  thinRule(ctx,365,735,356);thinRule(ctx,865,1235,356);diamond(ctx,W/2,356,12);
+  // Formal navy title band with simple gold edging.
+  const ribbon=ctx.createLinearGradient(228,0,1372,0);
+  ribbon.addColorStop(0,'#153e78');ribbon.addColorStop(.5,'#071e48');ribbon.addColorStop(1,'#153e78');
+  roundRect(ctx,223,388,1154,91,15);
+  ctx.fillStyle=ribbon;ctx.fill();
+  ctx.strokeStyle='#cba14b';ctx.lineWidth=5;ctx.stroke();
+  ctx.fillStyle='#f4dfa6';
+  centred(ctx,'Certificate of Completion',W/2,433,60,1070,'Georgia,"Times New Roman",serif','bold');
+  // Recipient and class take centre stage with generous vertical breathing room.
+  ctx.fillStyle='#304565';
+  centred(ctx,'This is to certify that',W/2,537,32,1030);
+  ctx.fillStyle='#082d63';
+  centred(ctx,record.student_name,W/2,613,71,1180,'Georgia,"Times New Roman",serif','bold italic');
+  thinRule(ctx,335,755,667,'#d6af63');thinRule(ctx,845,1265,667,'#d6af63');diamond(ctx,W/2,667,12);
+  ctx.fillStyle='#253b5e';
+  centred(ctx,'has successfully completed the requirements of',W/2,719,31,1190);
+  const panel=ctx.createLinearGradient(0,758,0,825);
+  panel.addColorStop(0,'#fff9ea');panel.addColorStop(1,'#f8edce');
+  roundRect(ctx,329,761,942,73,13);
+  ctx.fillStyle=panel;ctx.fill();
+  ctx.strokeStyle='#cda34e';ctx.lineWidth=2.5;ctx.stroke();
+  ctx.fillStyle='#0a305f';
+  centred(ctx,record.class_name,W/2,798,45,880,'Georgia,"Times New Roman",serif','bold');
+  ctx.fillStyle='#304563';
+  centred(ctx,'at Madrasah At-Towfiq',W/2,855,26,1080);
+  centred(ctx,'In recognition of dedication, learning and exemplary Islamic character.',W/2,899,24,1220,'Georgia,"Times New Roman",serif','italic');
+  // Date, year and real handwritten-signature area have distinct columns.
+  thinRule(ctx,188,1412,949,'#e0c78e');
+  ctx.fillStyle='#6a7282';
+  centred(ctx,'DATE OF GRADUATION',335,977,17,310,'Arial, sans-serif','bold');
+  centred(ctx,'ACADEMIC YEAR',790,977,17,310,'Arial, sans-serif','bold');
+  centred(ctx,'ADMINISTRATOR SIGNATURE',1245,1029,16,370,'Arial, sans-serif','bold');
+  ctx.fillStyle='#0a2d5a';
+  centred(ctx,formatDate(record.graduation_date),335,1011,28,350,'Georgia,serif');
+  centred(ctx,record.academic_year,790,1011,27,350,'Georgia,serif');
+  thinRule(ctx,1051,1439,1001,'#19365a');
+  // A clearly readable reference is placed above, not on, the bottom border.
+  ctx.fillStyle='#51647c';
+  centred(ctx,'Certificate No: '+record.reference,W/2,1067,17,1200,'Georgia,"Times New Roman",serif');
   return canvas;
  }
  async function logoImage(){
@@ -155,7 +193,7 @@
   const logo=await logoImage(),pages=[];
   for(const record of records){
    const canvas=drawCertificate(record,logo);
-   pages.push({bytes:decodeJpeg(canvas.toDataURL('image/jpeg',.93).split(',')[1]),width:W,height:H});
+   pages.push({bytes:decodeJpeg(canvas.toDataURL('image/jpeg',.96).split(',')[1]),width:W,height:H});
   }
   const fileName=records.length===1?'MATT-Completion-'+records[0].reference+'.pdf':
    'MATT-Completion-'+records.length+'-pupils-'+records[0].graduation_date+'.pdf';
@@ -244,5 +282,5 @@
   });
   refresh();refreshArchive();
  }
- window.MadrasahClassCertificates={html,mount,buildPdf,academicYear};
+ window.MadrasahClassCertificates={html,mount,buildPdf,academicYear,renderCertificate:drawCertificate};
 })();
