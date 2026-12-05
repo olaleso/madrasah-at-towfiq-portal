@@ -7,7 +7,7 @@
  const $$=(selector,root=document)=>[...root.querySelectorAll(selector)];
  const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
  const W=1600,H=1131;
- const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const today=()=>{const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const value=t=>parts.find(p=>p.type===t)?.value||'';return [value('year'),value('month'),value('day')].join('-');};
  const academicYear=date=>{
   const year=Number(date.slice(0,4)),month=Number(date.slice(5,7));
   const first=month>=9?year:year-1;
@@ -93,10 +93,10 @@
   ctx.fillStyle='#1d355e';centred(ctx,'at Madrasah At-Towfiq',W/2,870,29);
   ctx.fillStyle='#3d4564';centred(ctx,'In recognition of dedication, learning and exemplary Islamic character.',W/2,918,24,1280,'Georgia,serif');
   // Decorative seal is emblematic only: no fabricated signature.
-  ctx.strokeStyle='#c79a3f';ctx.lineWidth=5;ctx.beginPath();ctx.arc(1330,796,72,0,Math.PI*2);ctx.stroke();
-  ctx.strokeStyle='#d8b968';ctx.lineWidth=3;ctx.beginPath();ctx.arc(1330,796,63,0,Math.PI*2);ctx.stroke();
-  ctx.fillStyle='#c99d3d';centred(ctx,'✦',1330,792,52,100);
-  ctx.fillStyle='#082a55';centred(ctx,'AT-TOWFIQ',1330,830,15,120,'Georgia,serif','bold');
+  ctx.strokeStyle='#c79a3f';ctx.lineWidth=5;ctx.beginPath();ctx.arc(1430,796,62,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='#d8b968';ctx.lineWidth=3;ctx.beginPath();ctx.arc(1430,796,53,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle='#c99d3d';centred(ctx,'✦',1430,792,52,100);
+  ctx.fillStyle='#082a55';centred(ctx,'AT-TOWFIQ',1430,830,15,120,'Georgia,serif','bold');
   ctx.strokeStyle='#19375c';ctx.lineWidth=2;
   ctx.beginPath();ctx.moveTo(210,1021);ctx.lineTo(655,1021);ctx.moveTo(960,1021);ctx.lineTo(1390,1021);ctx.stroke();
   ctx.fillStyle='#0b264f';
