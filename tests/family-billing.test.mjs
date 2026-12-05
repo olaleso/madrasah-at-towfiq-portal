@@ -243,3 +243,58 @@ test('fee detail panel includes all current period invoice lines and payment all
  assert.match(detail,/thead/);
  assert.doesNotMatch(detail,/guardian_id===/);
 });
+
+test('Edit charges submits every child invoice and displays API failures instead of silently stopping',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const ui=readFileSync(new URL('../public/family-billing.js',import.meta.url),'utf8');
+ let submitHandler,request,wasNavigated=false;
+ const notices=[];
+ const inputs=[
+  {dataset:{invoiceId:'inv-1',originalPence:'9000'},value:'30.00',min:'0.00'},
+  {dataset:{invoiceId:'inv-2',originalPence:'9000'},value:'30.00',min:'0.00'}
+ ];
+ const submit={disabled:false,isConnected:true};
+ const form={
+  dataset:{familyEdit:'0'},
+  elements:{reason:{value:'Correcting the original fee amount'},send_email:{checked:false}},
+  querySelector:s=>s==='button[type="submit"]'?submit:null,
+  querySelectorAll:s=>s==='input[name="corrected_charge"]'?inputs:[],
+  matches:s=>s==='.family-charge-edit-form'
+ };
+ const root={
+  addEventListener:(name,callback)=>{if(name==='submit')submitHandler=callback;}
+ };
+ const document={querySelector:s=>s==='#family-billing'?root:null};
+ const window={};
+ runInNewContext(ui,{document,window,console,setTimeout,crypto:{randomUUID:()=>String(1)}});
+ assert.equal(typeof window.MadrasahFamilyBilling.mount,'function');
+ const context={
+  groups:[{formal:true,requires_review:false,period:'2026-12',guardian_name:'Example Parent',
+   family_invoice_id:'family-1',lines:[{invoice_id:'inv-1'},{invoice_id:'inv-2'}]}],
+  canCorrect:true,
+  post:async(url,data)=>{request={url,data};return {ok:true,amount_pence:6000,balance_pence:6000,notification_status:'not_sent'};},
+  confirmDialog:async()=>true,
+  toast:(message,bad)=>notices.push({message,bad}),
+  navigate:async()=>{wasNavigated=true;}
+ };
+ window.MadrasahFamilyBilling.mount(context);
+ let prevented=false;
+ await submitHandler({target:form,preventDefault:()=>{prevented=true;}});
+ assert.equal(prevented,true);
+ assert.equal(request.url,'/fees/families/correct');
+ assert.deepEqual(JSON.parse(JSON.stringify(request.data.charges)),[
+  {invoice_id:'inv-1',previous_amount_pence:9000,amount_pence:3000},
+  {invoice_id:'inv-2',previous_amount_pence:9000,amount_pence:3000}
+ ]);
+ assert.equal(request.data.reason,'Correcting the original fee amount');
+ assert.equal(wasNavigated,true);
+ assert.match(notices.at(-1).message,/Family invoice corrected/);
+ assert.equal(submit.disabled,false);
+ context.post=async()=>{throw Error('Server could not save changes');};
+ notices.length=0;wasNavigated=false;
+ await submitHandler({target:form,preventDefault:()=>{}});
+ assert.equal(wasNavigated,false);
+ assert.match(notices.at(-1).message,/Server could not save changes/);
+ assert.equal(notices.at(-1).bad,true);
+ assert.equal(submit.disabled,false);
+});
