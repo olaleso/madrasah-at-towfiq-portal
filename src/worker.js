@@ -1467,6 +1467,58 @@ async function handle(req,env,ctx){
 
  // Saved Nikah PDFs are private admin-only records, stored under their own
  // R2 prefix, never in the public assets or school settings.
+ // Issued by Madrasah At-Towfiq. Generating a certificate never promotes a
+ // pupil automatically. Class and name are validated from the school's D1 data.
+ if(path==='/api/student-completion-certificates'){
+  requireRole(user,'admin');
+  if(method==='GET'){
+   const rows=await all(db,'SELECT id,reference,student_id,student_name,student_number,class_id,class_name,academic_year,graduation_date,issued_at FROM student_completion_certificates ORDER BY issued_at DESC,id DESC LIMIT 500');
+   return json({items:rows},200,{'Cache-Control':'private, no-store'});
+  }
+  if(method!=='POST')error('Method not allowed',405);
+  const b=await input(req);
+  if(b.confirm!=='ISSUE_CLASS_COMPLETION_CERTIFICATES')
+   error('Confirm that these pupils completed their assigned class',400);
+  const ids=Array.isArray(b.student_ids)?b.student_ids:[];
+  if(ids.length<1||ids.length>60||new Set(ids).size!==ids.length||
+     ids.some(x=>typeof x!=='string'||!x.trim()||x.length>100))
+   error('Choose between 1 and 60 distinct students',400);
+  const date=short(b.graduation_date,10);
+  if(!isDbsDate(date)||date>schoolLocalDate())
+   error('Graduation date must be a valid date on or before today',400);
+  const year=short(b.academic_year,9);
+  const match=/^(20\d{2})\/(20\d{2})$/.exec(year);
+  if(!match||Number(match[2])!==Number(match[1])+1)
+   error('Choose a valid academic year, for example 2026/2027',400);
+  const eligible=[];
+  for(const sid of ids){
+   const student=await first(db,'SELECT s.id,s.student_no,s.first_name,s.last_name,s.status,s.class_id,c.name AS class_name FROM students s LEFT JOIN classes c ON c.id=s.class_id WHERE s.id=?',sid);
+   if(!student)error('A selected student could not be found',404);
+   if(student.status!=='active')error(student.first_name+' '+student.last_name+' is not actively enrolled',409);
+   if(!student.class_id||!student.class_name)
+    error(student.first_name+' '+student.last_name+' must be assigned to a class first',409);
+   eligible.push(student);
+  }
+  // INSERT OR IGNORE intentionally preserves already-issued references and
+  // class snapshots when an admin repeats the same class/year selection.
+  const operations=eligible.map(s=>{
+   const certificateId=id(),ref='MATT-COMP-'+year.slice(0,4)+'-'+certificateId.replace(/-/g,'').slice(0,12).toUpperCase();
+   return db.prepare('INSERT OR IGNORE INTO student_completion_certificates(id,reference,student_id,student_name,student_number,class_id,class_name,academic_year,graduation_date,issued_by) VALUES(?,?,?,?,?,?,?,?,?,?)')
+    .bind(certificateId,ref,s.id,short(s.first_name+' '+s.last_name,180),s.student_no||'',s.class_id,s.class_name,year,date,user.id);
+  });
+  operations.push(db.prepare('INSERT INTO audit_log(id,actor_id,action,entity,entity_id,detail) VALUES(?,?,?,?,?,?)')
+   .bind(id(),user.id,'issue_class_certificates','student_completion_certificates','',
+    JSON.stringify({student_ids:ids,academic_year:year,graduation_date:date}).slice(0,600)));
+  const results=await db.batch(operations);
+  const created=results.slice(0,eligible.length).filter(x=>Number(x.meta?.changes||0)>0).length;
+  const archived=await all(db,'SELECT id,reference,student_id,student_name,student_number,class_id,class_name,academic_year,graduation_date,issued_at FROM student_completion_certificates WHERE academic_year=? ORDER BY issued_at DESC,id DESC LIMIT 500',year);
+  const chosen=new Set(eligible.map(s=>s.id+'|'+s.class_id));
+  const items=archived.filter(x=>chosen.has(x.student_id+'|'+x.class_id));
+  if(items.length!==eligible.length)
+   error('Certificates were issued, but the archive could not load every document. Refresh the list before printing.',503);
+  return json({ok:true,created,existing:eligible.length-created,items},201,
+   {'Cache-Control':'private, no-store'});
+ }
  if(path==='/api/masjid/marriage-certificates/file'){
   requireRole(user,'admin');
   if(method!=='GET')error('Method not allowed',405);
