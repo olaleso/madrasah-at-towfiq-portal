@@ -63,7 +63,7 @@ test('certificate is issued by Madrasah, not by the software portal, and has no 
  assert.match(design,/record\.class_name/);
  assert.match(design,/record\.graduation_date/);
  assert.match(design,/record\.reference/);
- assert.match(design,/Madrasah Administrator/);
+ assert.match(design,/ADMINISTRATOR SIGNATURE/);
  assert.doesNotMatch(design,/Portal|Learning & Character Portal/);
  assert.doesNotMatch(design,/signature.*data:image|signatoryImage/);
  const svg=read('public/assets/at-towfiiq-certificate-logo.svg');
