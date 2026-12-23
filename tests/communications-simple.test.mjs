@@ -67,3 +67,22 @@ test('admin template choices are optional and can be edited before sending',()=>
  assert.match(code,/form\.elements\.body\.value=data\.body/);
  assert.match(code,/await confirmDialog/);
 });
+
+test('send confirmation appears above the communication compose dialog',()=>{
+ const styles=read('public/styles.css');
+ const modalStyles=read('public/communications-simple.css');
+ const dialogLevel=Number(styles.match(/\.action-confirm-overlay\{[^}]*z-index:\s*(\d+)/)?.[1]);
+ const composeLevel=Number(modalStyles.match(/\.simple-comms-overlay\{[^}]*z-index:\s*(\d+)/)?.[1]);
+ assert.ok(Number.isFinite(composeLevel)&&Number.isFinite(dialogLevel));
+ assert.ok(composeLevel<dialogLevel,
+  'The Send now confirmation must be above the message editor to receive clicks');
+ const submit=code.slice(code.indexOf("root.addEventListener('submit'"),code.indexOf("root.addEventListener('keydown'"));
+ assert.match(submit,/const approved=await confirmDialog/);
+ assert.match(submit,/if\(!approved\)return/);
+ assert.match(submit,/closeCompose\(\)/);
+ assert.match(submit,/await navigate\('communications'\)/);
+ assert.ok(submit.indexOf('if(!approved)return')<submit.indexOf('closeCompose()'),
+  'Cancelling confirmation must retain the editable message draft');
+ assert.ok(submit.indexOf('closeCompose()')>submit.indexOf("await post('/messages/broadcast'"),
+  'Close draft only after successful server response');
+});
