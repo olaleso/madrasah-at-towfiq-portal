@@ -41,7 +41,7 @@ test('broadcast recipient resolution requires admin, active parent, and active l
  assert.match(endpoint,/role='parent' AND u.active=1/);
  assert.match(endpoint,/s.parent_id=u.id AND s.status='active'/);
  assert.match(endpoint,/expected_recipients/);
- assert.match(endpoint,/new private thread per parent/i);
+ assert.match(endpoint,/individual private thread per parent/i);
  assert.match(endpoint,/INSERT INTO messages/);
  assert.match(endpoint,/db\.batch/);
  assert.match(endpoint,/createInboxNotification/);
@@ -54,7 +54,7 @@ test('bulk notifications never include private text or identify a child in email
  const end=worker.indexOf("if(path==='/api/messages'){",start);
  const endpoint=worker.slice(start,end);
  assert.match(endpoint,/For privacy, the message itself is not included in this email/);
- assert.match(endpoint,/private portal inbox/);
+ assert.match(endpoint,/Madrasah At-Towfiq portal inbox/);
  assert.doesNotMatch(endpoint,/escapeHtml\(body\)|emailHtml.*\+body/);
  assert.match(code,/email_failed/);
 });
