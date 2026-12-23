@@ -3201,6 +3201,7 @@ async function handle(req,env,ctx){
   const subject=short(b.subject,160).trim(),body=short(b.body,3000).trim();
   if(!subject||!body||String(b.subject||'').length>160||String(b.body||'').length>3000)
    error('Subject and message are required (160 and 3000 character limits)',400);
+  if(!['portal','email_portal'].includes(b.delivery))error('Choose a valid delivery method',400);
   const audience=short(b.audience,30);
   if(!['one_parent','active_parents'].includes(audience))error('Choose one parent or all active parents',400);
   const parents=audience==='active_parents'
