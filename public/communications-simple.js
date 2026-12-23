@@ -29,7 +29,7 @@ function html(){
   '<button type="button" data-comms-tab="messages" role="tab" aria-selected="true" class="active">Messages</button>'+
   '<button type="button" data-comms-tab="announcements" role="tab" aria-selected="false">Announcements</button></div>'+
   '<section class="surface simple-comms-panel"><div class="surface-head"><div><h3 id="simple-comms-heading">Parent messages</h3>'+
-  '<p id="simple-comms-description" class="small muted">Private messages, recipient and delivery history.</p></div>'+
+  '<p id="simple-comms-description" class="small muted">Messages, recipients and delivery history.</p></div>'+
   '<button type="button" class="btn white smol" id="simple-comms-refresh">Refresh</button></div>'+
   '<input class="simple-comms-search" type="search" id="simple-comms-search" placeholder="Search subject or parent…" aria-label="Search communication history">'+
   '<div class="table-scroll" id="simple-comms-table"></div>'+
@@ -44,7 +44,7 @@ function html(){
       '<option value="fees">Fee reminder</option><option value="attendance">Attendance reminder</option><option value="holiday">School closure / timetable</option><option value="general">General update</option></select></label>'+
      '<div class="simple-comms-fields"><label>Send to<select name="audience" id="simple-comms-audience" required>'+
       '<option value="one_parent">One parent</option><option value="active_parents">All active linked parents</option></select></label>'+
-      '<label>Delivery method<select name="delivery" required><option value="email_portal">Email notice + parent portal</option>'+
+      '<label>Delivery method<select name="delivery" required><option value="email_portal">Email message + parent portal</option>'+
        '<option value="portal">Parent portal only</option></select></label></div>'+
      '<label id="simple-comms-parent-field">Parent / guardian<select name="recipient_id" id="simple-comms-parent" required></select></label>'+
      '<label>Subject<input name="subject" type="text" maxlength="160" required placeholder="e.g. Saturday class reminder"></label>'+
@@ -71,7 +71,7 @@ function mount(config){
   $('#simple-comms-compose').textContent=isMsg?'+ Send message':'+ Publish announcement';
   $('#simple-comms-heading').textContent=isMsg?'Parent messages':'School announcements';
   $('#simple-comms-description').textContent=isMsg?
-   'Private portal correspondence. Each linked parent sees only their own messages.':
+   'Portal and email correspondence. Each linked parent sees only their own portal messages.':
    'Notices published to the selected audience.';
   $('#simple-comms-search').value='';
   $('#simple-comms-search').placeholder=isMsg?'Search subject or parent…':'Search announcements…';
@@ -84,7 +84,7 @@ function mount(config){
      return '<tr data-comms-record data-comms-search="'+esc((m.subject+' '+(other||'')).toLowerCase())+'">'+
       '<td><strong>'+esc(m.subject)+'</strong><small>'+esc(String(g.last.body||'').slice(0,100))+'</small></td>'+
       '<td>'+esc(other||'Madrasah')+'</td><td><span class="simple-comms-status">Private portal</span></td>'+
-      '<td>'+date(m.created_at)+'</td><td><button type="button" class="btn smol outline" data-comms-view="'+esc(g.id)+'">View</button></td></tr>';
+      '<td>'+date(m.created_at)+'</td><td><button type="button" class="btn smol outline" data-comms-view="'+esc(g.id)+'">View</button>'+(m.created_by===config.userId?' <button type="button" class="btn smol outline simple-comms-delete" data-comms-delete="'+esc(g.id)+'">Delete</button>':'')+'</td></tr>';
     }).join('')||'<tr><td colspan="5">No messages yet.</td></tr>')+'</tbody></table>';
   }else{
    container.innerHTML='<table class="table simple-comms-history"><thead><tr><th>Subject</th><th>Audience</th><th>Date</th><th>Action</th></tr></thead><tbody>'+
@@ -121,8 +121,8 @@ function mount(config){
   $('#simple-comms-parent-field').hidden=all;
   $('#simple-comms-parent').required=!all;
   $('#simple-comms-help').textContent=all?
-   parents.length+' active linked parent accounts will receive separate private messages. Email sends an inbox notice, not message content.':
-   'Private message in the parent portal. Email, if selected, sends an inbox notice without message text.';
+   parents.length+' active linked parent accounts will receive separate messages. When email is selected, it also includes the subject and message.':
+   'The parent receives a private portal message. When email is selected, it also includes the subject and full message.';
  }
  function showCompose(){
   if(tab==='announcements'){
@@ -136,13 +136,33 @@ function mount(config){
   $('#simple-comms-template').focus();
  }
  function closeCompose(){$('#simple-comms-overlay').hidden=true;}
- root.addEventListener('click',e=>{
+ root.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.commsTab){tab=t.dataset.commsTab;draw();return;}
   if(t.id==='simple-comms-compose'){showCompose();return;}
   if(t.id==='simple-comms-close'||t.id==='simple-comms-cancel'){closeCompose();return;}
   if(t.id==='simple-comms-refresh'){refresh();return;}
   if(t.dataset.commsView){viewThread(t.dataset.commsView);return;}
+  if(t.dataset.commsDelete){
+   const thread=groups.find(g=>g.id===t.dataset.commsDelete);
+   if(!thread||thread.root.created_by!==config.userId){
+    toast('Only conversations you sent can be deleted',true);return;
+   }
+   const approved=await confirmDialog({
+    title:'Delete sent message?',
+    message:'Permanently delete "'+thread.root.subject+'" and its conversation?',
+    details:'This removes the message and replies from both portal inboxes. Emails already delivered cannot be recalled. The deletion will be recorded in the audit log.',
+    actionLabel:'Delete message',tone:'danger'
+   });
+   if(!approved)return;
+   t.disabled=true;
+   try{
+    const result=await post('/messages/delete',{id:thread.root.id,confirm:'DELETE_SENT_CONVERSATION'});
+    toast('Message deleted from portal ('+result.deleted_messages+' conversation entries). Sent emails cannot be recalled.');
+    await navigate('communications');
+   }catch(err){console.error('Delete communication failed',err);toast(err.message||'Unable to delete message',true);if(t.isConnected)t.disabled=false;}
+   return;
+  }
   if(t.dataset.commsNotice){viewNotice(t.dataset.commsNotice);return;}
   if(t.hasAttribute('data-comms-close-view')){$('#simple-comms-view').hidden=true;return;}
   if(t.dataset.commsReply){openReply(t.dataset.commsReply);return;}
