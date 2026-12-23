@@ -194,11 +194,23 @@ function mount(config){
   if(!subject||!body){toast('Enter a subject and message',true);return;}
   if(audience==='one_parent'&&!parents.some(p=>p.id===recipient)){toast('Choose a linked parent',true);return;}
   if(!count){toast('There are no linked active parents to message',true);return;}
-  const approved=await confirmDialog({title:'Send parent communication?',
+  // Hide the draft while confirming, but retain its DOM and field values.
+  // Cancellation or a failed request restores the exact draft for editing.
+  const compose=$('#simple-comms-overlay');
+  compose.hidden=true;
+  let approved=false;
+  try{
+   approved=await confirmDialog({title:'Send parent communication?',
     message:'Send "'+subject+'" to '+count+' parent'+(count===1?'':'s')+'?',
-    details:'Each parent receives a separate private portal message. Email notifications, when selected, contain no private message text.',
+    details:'Each parent receives a separate private portal message. '+
+     (fd.get('delivery')==='email_portal'?'The subject and full message will also be emailed.':'No email will be sent.'),
     actionLabel:'Send now',tone:'warning'});
-  if(!approved)return;
+  }catch(err){
+   compose.hidden=false;
+   toast(err.message||'Unable to open send confirmation',true);
+   return;
+  }
+  if(!approved){compose.hidden=false;$('#simple-comms-send').focus();return;}
   busy=true;const button=$('#simple-comms-send');button.disabled=true;button.textContent='Sending…';
   try{
    const result=await post('/messages/broadcast',{audience,recipient_id:recipient,
@@ -209,7 +221,11 @@ function mount(config){
     (result.delivery==='email_portal'?' · '+result.email_sent+' email notifications accepted'+
      (result.email_failed?' · '+result.email_failed+' not emailed':''):''));
    await navigate('communications');
-  }catch(err){console.error('Could not send parent communication',err);toast(err.message||'Message could not be sent',true);}
+  }catch(err){
+   console.error('Could not send parent communication',err);
+   if(compose.isConnected)compose.hidden=false;
+   toast(err.message||'Message could not be sent',true);
+  }
   finally{busy=false;if(button.isConnected){button.disabled=false;button.textContent='Send now';}}
  });
  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#simple-comms-overlay').hidden)closeCompose();});
