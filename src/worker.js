@@ -3190,6 +3190,62 @@ async function handle(req,env,ctx){
 
  // Threaded private portal conversations. Only actual participants can reply.
  // Recipient is derived from the root message for all replies, never trusted from the client.
+ // One administrator-facing communication form for verified active guardians.
+ // Uses the existing secure message inbox and neutral email alert, never
+ // leaks private message content into outbound email.
+ if(path==='/api/messages/broadcast'){
+  requireRole(user,'admin');
+  if(method!=='POST')error('Method not allowed',405);
+  const b=await input(req);
+  if(b.confirm!=='SEND_PARENT_MESSAGE')error('Confirm parent communication delivery',400);
+  const subject=short(b.subject,160).trim(),body=short(b.body,3000).trim();
+  if(!subject||!body||String(b.subject||'').length>160||String(b.body||'').length>3000)
+   error('Subject and message are required (160 and 3000 character limits)',400);
+  const audience=short(b.audience,30);
+  if(!['one_parent','active_parents'].includes(audience))error('Choose one parent or all active parents',400);
+  const parents=audience==='active_parents'
+   ?await all(db,"SELECT u.id,u.name,u.email FROM users u WHERE u.role='parent' AND u.active=1 AND EXISTS(SELECT 1 FROM students s WHERE s.parent_id=u.id AND s.status='active') ORDER BY u.name,u.id LIMIT 501")
+   :await all(db,"SELECT u.id,u.name,u.email FROM users u WHERE u.id=? AND u.role='parent' AND u.active=1 AND EXISTS(SELECT 1 FROM students s WHERE s.parent_id=u.id AND s.status='active')",short(b.recipient_id,100));
+  if(!parents.length)error('No active linked parent accounts match the selected audience',409);
+  if(parents.length>100)error('More than 100 parents are eligible; contact support before mass sending',409);
+  if(audience==='active_parents'&&Number(b.expected_recipients)!==parents.length)
+   error('Parent list changed. Refresh the page and confirm the recipient count again.',409);
+  // Create one individual private thread per parent; no unrelated family can
+  // access another parent's message. Audit the group and each recipient.
+  const issued=parents.map(p=>({parent:p,messageId:id()}));
+  await db.batch([
+   ...issued.map(x=>db.prepare('INSERT INTO messages(id,recipient_id,subject,body,student_id,created_by,thread_root_id) VALUES(?,?,?,?,?,?,NULL)')
+    .bind(x.messageId,x.parent.id,subject,body,null,user.id)),
+   db.prepare('INSERT INTO audit_log(id,actor_id,action,entity,entity_id,detail) VALUES(?,?,?,?,?,?)')
+    .bind(id(),user.id,'send_parent_communication','messages','',
+     JSON.stringify({audience,count:parents.length,subject}).slice(0,550))
+  ]);
+  for(const x of issued)
+   await createInboxNotification(db,x.parent.id,null,'message',x.messageId,
+    'New private message','A private message is waiting in your Madrasah At-Towfiq portal inbox.','communications');
+  let email_sent=0,email_failed=0;
+  if(b.delivery==='email_portal'){
+   if(!env.RESEND_API_KEY||!env.EMAIL_FROM||env.EMAIL_FROM.includes('example.org')){
+    email_failed=parents.length;
+   }else{
+    for(const x of issued){
+     const emailHtml='<div style="font:16px Arial,sans-serif;color:#213d68;padding:28px;max-width:560px;margin:auto">'+
+      '<h2>Madrasah At-Towfiq · New private message</h2>'+
+      '<p>Assalamu alaikum. A message from the Madrasah is available in your secure parent portal.</p>'+
+      '<p>For privacy, the message itself is not included in this email.</p>'+
+      '<p><a href="https://portal.attowfiqmasjid.org/">Open your portal inbox</a></p></div>';
+     const result=await mail(env,x.parent.email,'New private portal message | Madrasah At-Towfiq',emailHtml,{replyTo:env.ADMISSIONS_EMAIL});
+     if(result.sent)email_sent++;else email_failed++;
+     if(result.status===429){email_failed+=issued.length-email_sent-email_failed;break;}
+     // Avoid provider bursts; parent inbox delivery already succeeded.
+     if(issued.length>1)await new Promise(resolve=>setTimeout(resolve,550));
+    }
+   }
+  }else if(b.delivery!=='portal'){
+   error('Choose a valid delivery method',400);
+  }
+  return json({ok:true,created:parents.length,email_sent,email_failed,delivery:b.delivery},201);
+ }
  if(path==='/api/messages'){
   if(method==='GET'){
    const scope=user.role==='admin'||user.role==='staff'
