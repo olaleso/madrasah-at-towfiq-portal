@@ -22,7 +22,7 @@ test('admin communication centre has BNMC-style messages and announcements tabs 
  assert.match(html,/simple-comms-search/);
  assert.match(html,/Start from a template/);
  assert.match(html,/All active linked parents/);
- assert.match(html,/Email notice \+ parent portal/);
+ assert.match(html,/Email message \+ parent portal/);
  assert.doesNotMatch(html,/communications-metrics|three communications-metrics/);
 });
 test('administrator only uses new workflow; parent and teacher portal conversation views remain intact',()=>{
@@ -34,7 +34,7 @@ test('administrator only uses new workflow; parent and teacher portal conversati
 });
 test('broadcast recipient resolution requires admin, active parent, and active linked child',()=>{
  const start=worker.indexOf("if(path==='/api/messages/broadcast'){");
- const end=worker.indexOf("if(path==='/api/messages'){",start);
+ const end=worker.indexOf("if(path==='/api/messages/delete'){",start);
  assert.ok(start>0&&end>start);
  const endpoint=worker.slice(start,end);
  assert.match(endpoint,/requireRole\(user,'admin'\)/);
