@@ -1,0 +1,39 @@
+
+/* BNMC-inspired one-admin communication centre, retaining At-Towfiq colours. */
+.simple-comms{width:100%;max-width:1420px;margin:0 auto;display:grid;gap:18px}
+.simple-comms .page-head{margin-bottom:0}
+.simple-comms-tabs{display:flex;align-items:center;gap:3px;padding:5px;background:#eff4f9;border:1px solid #e4ebf4;border-radius:12px;width:max-content;max-width:100%}
+.simple-comms-tabs button{border:0;border-radius:9px;background:none;color:#52677e;font-size:13px;font-weight:750;padding:11px 20px;cursor:pointer}
+.simple-comms-tabs button.active{color:#fff;background:#265eae;box-shadow:0 3px 8px #17385d24}
+.simple-comms-panel{padding:24px 26px}
+.simple-comms-panel .surface-head{margin-bottom:17px;gap:15px}
+.simple-comms-search{width:100%;padding:13px 15px;border:1px solid #dce4ef;background:#fff;border-radius:10px;margin-bottom:15px;color:#253d5d;font:inherit;font-size:13px}
+.simple-comms-history{width:100%;min-width:650px}
+.simple-comms-history strong{font-size:12px;color:#193759}
+.simple-comms-history td small{display:block;color:#7e8ca0;margin-top:5px;font-size:11px;max-width:420px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.simple-comms-history td{vertical-align:middle;padding:15px 13px}
+.simple-comms-history thead th{font-size:10px;letter-spacing:.075em;text-transform:uppercase;white-space:nowrap;background:#f6f9fc}
+.simple-comms-status{display:inline-block;background:#e9f3ed;color:#327250;border-radius:30px;padding:5px 9px;font-size:11px;font-weight:700;white-space:nowrap}
+.simple-comms-entries{display:grid;gap:10px;margin-bottom:17px;max-height:420px;overflow:auto}
+.simple-comms-entry{background:#f6f9fe;border:1px solid #e3eaf6;border-radius:11px;padding:14px 16px}
+.simple-comms-entry strong{font-size:12px;color:#1a3965}
+.simple-comms-entry span{font-size:11px;color:#8491a4;float:right}
+.simple-comms-entry p,.simple-comms-notice-body p{font-size:13px;color:#314762;line-height:1.7;white-space:pre-wrap;margin:8px 0 0}
+.simple-comms-notice-body small{color:#74869a}
+.simple-comms-overlay{position:fixed;inset:0;z-index:11000;background:#101e35a8;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+.simple-comms-overlay[hidden]{display:none!important}
+.simple-comms-dialog{width:min(790px,100%);max-height:95vh;display:flex;flex-direction:column;background:#fff;border-radius:18px;box-shadow:0 30px 85px #0004;overflow:hidden}
+.simple-comms-dialog header{display:flex;justify-content:space-between;gap:20px;align-items:start;padding:22px 27px 19px;border-bottom:1px solid #e6ebf3}
+.simple-comms-dialog header h2{color:#163a65;font-size:24px;font-weight:650;margin:7px 0 0;font-family:Georgia,serif}
+.simple-comms-eyebrow{font-size:10px;font-weight:800;color:#b88c34;letter-spacing:.13em}
+.simple-comms-close{background:transparent;border:0;font-size:27px;color:#304159;cursor:pointer;line-height:1}
+.simple-comms-dialog form{overflow:auto;display:flex;flex-direction:column}
+.simple-comms-form-body{display:grid;gap:16px;padding:23px 27px}
+.simple-comms-form-body label{display:grid;gap:7px;color:#2d425b;font-size:12px;font-weight:750}
+.simple-comms-form-body label small{color:#8b97a5;font-weight:500;font-size:11px}
+.simple-comms-form-body input,.simple-comms-form-body select,.simple-comms-form-body textarea{width:100%;border:1px solid #d9e1eb;border-radius:9px;background:#fff;padding:11px 12px;font:inherit;font-size:13px;color:#233f5d}
+.simple-comms-form-body textarea{resize:vertical;line-height:1.6;min-height:150px}
+.simple-comms-fields{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.simple-comms-help{background:#f5f8fc;color:#5a6c81;padding:10px 12px;border-radius:8px;line-height:1.6;font-size:11px;margin:0}
+.simple-comms-dialog footer{display:flex;justify-content:flex-end;gap:9px;padding:16px 27px;border-top:1px solid #e4eaf1}
+@media(max-width:700px){.simple-comms-panel{padding:16px}.simple-comms-fields{grid-template-columns:1fr}.simple-comms-dialog header,.simple-comms-form-body,.simple-comms-dialog footer{padding-left:16px;padding-right:16px}.simple-comms .page-head{gap:12px}.simple-comms .page-head>.btn{width:100%}}
