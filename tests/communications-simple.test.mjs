@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {parentCommunicationEmailHtml} from '../src/worker.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const code=read('public/communications-simple.js');
 const worker=read('src/worker.js');
@@ -49,14 +50,25 @@ test('broadcast recipient resolution requires admin, active parent, and active l
  assert.match(endpoint,/No valid|valid delivery method/);
  assert.doesNotMatch(endpoint,/DELETE FROM messages|UPDATE messages SET/);
 });
-test('bulk notifications never include private text or identify a child in email',()=>{
+test('email+portal delivery contains the actual subject and safely escaped message content',()=>{
+ const subject='Term update & reminders <urgent>';
+ const body='First line\nPlease bring <books> & the "folder".\n<script>alert(1)</script>';
+ const html=parentCommunicationEmailHtml(subject,body);
+ assert.match(html,/Term update &amp; reminders &lt;urgent&gt;/);
+ assert.match(html,/First line<br>Please bring &lt;books&gt; &amp; the &quot;folder&quot;\./);
+ assert.match(html,/&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+ assert.doesNotMatch(html,/<script>|<books>|<urgent>/);
+ assert.match(html,/secure parent portal/);
  const start=worker.indexOf("if(path==='/api/messages/broadcast'){");
- const end=worker.indexOf("if(path==='/api/messages'){",start);
- const endpoint=worker.slice(start,end);
- assert.match(endpoint,/For privacy, the message itself is not included in this email/);
- assert.match(endpoint,/Madrasah At-Towfiq portal inbox/);
- assert.doesNotMatch(endpoint,/escapeHtml\(body\)|emailHtml.*\+body/);
- assert.match(code,/email_failed/);
+ const end=worker.indexOf("if(path==='/api/messages/delete'){",start);
+ assert.ok(end>start);
+ const route=worker.slice(start,end);
+ assert.match(route,/parentCommunicationEmailHtml\(subject,body\)/);
+ assert.match(route,/const emailSubject=subject/);
+ assert.match(route,/await mail\(env,x\.parent\.email,emailSubject,emailHtml/);
+ assert.match(route,/if\(b\.delivery==='email_portal'\)/);
+ assert.match(code,/Email message \+ parent portal/);
+ assert.match(code,/full message/);
 });
 test('admin template choices are optional and can be edited before sending',()=>{
  assert.match(code,/Write my own message/);
@@ -77,12 +89,40 @@ test('send confirmation appears above the communication compose dialog',()=>{
  assert.ok(composeLevel<dialogLevel,
   'The Send now confirmation must be above the message editor to receive clicks');
  const submit=code.slice(code.indexOf("root.addEventListener('submit'"),code.indexOf("root.addEventListener('keydown'"));
- assert.match(submit,/const approved=await confirmDialog/);
- assert.match(submit,/if\(!approved\)return/);
+ assert.match(submit,/compose\.hidden=true/);
+ assert.match(submit,/approved=await confirmDialog/);
+ assert.match(submit,/if\(!approved\)\{compose\.hidden=false/);
+ assert.match(submit,/if\(compose\.isConnected\)compose\.hidden=false/);
  assert.match(submit,/closeCompose\(\)/);
  assert.match(submit,/await navigate\('communications'\)/);
- assert.ok(submit.indexOf('if(!approved)return')<submit.indexOf('closeCompose()'),
-  'Cancelling confirmation must retain the editable message draft');
+ assert.ok(submit.indexOf('compose.hidden=true')<submit.indexOf('approved=await confirmDialog'),
+  'Draft should disappear before the confirmation opens');
+ assert.ok(submit.indexOf('if(!approved){compose.hidden=false')<submit.indexOf('closeCompose()'),
+  'Cancelling confirmation must restore draft rather than erase it');
  assert.ok(submit.indexOf('closeCompose()')>submit.indexOf("await post('/messages/broadcast'"),
-  'Close draft only after successful server response');
+  'Close draft permanently only after successful server response');
+});
+
+
+test('Delete button is limited to administrator-sent messages and requires confirmation',()=>{
+ const start=worker.indexOf("if(path==='/api/messages/delete'){");
+ const end=worker.indexOf("if(path==='/api/messages'){",start);
+ assert.ok(start>=0&&end>start);
+ const route=worker.slice(start,end);
+ assert.match(route,/requireRole\(user,'admin'\)/);
+ assert.match(route,/DELETE_SENT_CONVERSATION/);
+ assert.match(route,/root\.created_by!==user\.id/);
+ assert.match(route,/thread_root_id=\?/);
+ assert.match(route,/DELETE FROM portal_notifications WHERE kind=\?/);
+ assert.match(route,/DELETE FROM messages WHERE thread_root_id=\?/);
+ assert.match(route,/DELETE FROM messages WHERE id=\? AND created_by=\?/);
+ assert.match(route,/delete_parent_conversation/);
+ assert.match(route,/await db\.batch\(/);
+ assert.doesNotMatch(route,/mail\(env/);
+ assert.match(code,/m\.created_by===config\.userId\?' <button/);
+ assert.match(code,/data-comms-delete/);
+ assert.match(code,/const approved=await confirmDialog/);
+ assert.match(code,/if\(!approved\)return/);
+ assert.match(code,/Emails already delivered cannot be recalled/);
+ assert.match(code,/await post\('\/messages\/delete'/);
 });
