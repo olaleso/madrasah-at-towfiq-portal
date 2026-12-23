@@ -1332,6 +1332,19 @@ function familyApplicationReceiptHtml({guardianName,reference,applications,admis
 }
 
 const escapeHtml=x=>String(x||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export function parentCommunicationEmailHtml(subject,body){
+ const safeSubject=escapeHtml(String(subject||''));
+ const safeBody=escapeHtml(String(body||'')).replace(/\r\n?|\n/g,'<br>');
+ return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.65;color:#243957;padding:26px;max-width:620px;margin:0 auto">'+
+  '<div style="font-size:19px;font-weight:700;color:#12376c;border-bottom:3px solid #d6b65e;padding-bottom:14px">Madrasah At-Towfiq</div>'+
+  '<p>Assalamu alaikum,</p><p>You have received a message from Madrasah At-Towfiq:</p>'+
+  '<h2 style="font-size:22px;color:#0d2e60;line-height:1.35">'+safeSubject+'</h2>'+
+  '<div style="padding:16px 20px;background:#f5f8fd;border-left:4px solid #cba75c;border-radius:6px;overflow-wrap:anywhere;white-space:normal">'+safeBody+'</div>'+
+  '<p>Jazakum Allahu khayran,<br>Madrasah At-Towfiq</p>'+
+  '<p style="padding-top:13px;border-top:1px solid #dae3ee;font-size:13px;color:#51627c">You can also read and reply to this message in your '+
+  '<a href="https://portal.attowfiqmasjid.org/" style="color:#1a5fb5">secure parent portal</a>.</p></div>';
+}
+
 async function handle(req,env,ctx){
  const u=new URL(req.url), path=u.pathname,method=req.method,db=env.DB;
  if(!db)error('Cloudflare D1 binding missing. Configure wrangler.jsonc and run migrations.',503);
@@ -3230,12 +3243,9 @@ async function handle(req,env,ctx){
     email_failed=parents.length;
    }else{
     for(const x of issued){
-     const emailHtml='<div style="font:16px Arial,sans-serif;color:#213d68;padding:28px;max-width:560px;margin:auto">'+
-      '<h2>Madrasah At-Towfiq · New private message</h2>'+
-      '<p>Assalamu alaikum. A message from the Madrasah is available in your secure parent portal.</p>'+
-      '<p>For privacy, the message itself is not included in this email.</p>'+
-      '<p><a href="https://portal.attowfiqmasjid.org/">Open your portal inbox</a></p></div>';
-     const result=await mail(env,x.parent.email,'New private portal message | Madrasah At-Towfiq',emailHtml,{replyTo:env.ADMISSIONS_EMAIL});
+     const emailHtml=parentCommunicationEmailHtml(subject,body);
+     const emailSubject=subject.replace(/[\r\n]+/g,' ')+' | Madrasah At-Towfiq';
+     const result=await mail(env,x.parent.email,emailSubject,emailHtml,{replyTo:env.ADMISSIONS_EMAIL});
      if(result.sent)email_sent++;else email_failed++;
      if(result.status===429){email_failed+=issued.length-email_sent-email_failed;break;}
      // Avoid provider bursts; parent inbox delivery already succeeded.
@@ -3246,6 +3256,33 @@ async function handle(req,env,ctx){
    error('Choose a valid delivery method',400);
   }
   return json({ok:true,created:parents.length,email_sent,email_failed,delivery:b.delivery},201);
+ }
+ // Delete an administrator-originated conversation only after explicit approval.
+ // Portal messages are removed from both inboxes; delivered emails cannot be recalled.
+ if(path==='/api/messages/delete'){
+  requireRole(user,'admin');
+  if(method!=='POST')error('Method not allowed',405);
+  const b=await input(req);
+  if(b.confirm!=='DELETE_SENT_CONVERSATION')error('Explicit confirmation is required to delete a message',400);
+  const root=await first(db,
+   'SELECT id,created_by,recipient_id FROM messages WHERE id=? AND thread_root_id IS NULL',
+   short(b.id,100));
+  if(!root)error('Message not found or already deleted',404);
+  if(root.created_by!==user.id)error('Only messages sent by this administrator may be deleted',403);
+  const replies=await all(db,'SELECT id FROM messages WHERE thread_root_id=?',root.id);
+  const ids=[root.id,...replies.map(x=>x.id)];
+  const notificationCleanup=db.prepare(
+   'DELETE FROM portal_notifications WHERE kind=? AND source_id IN ('+ids.map(()=>'?').join(',')+')'
+  ).bind('message',...ids);
+  await db.batch([
+   notificationCleanup,
+   db.prepare('DELETE FROM messages WHERE thread_root_id=?').bind(root.id),
+   db.prepare('DELETE FROM messages WHERE id=? AND created_by=?').bind(root.id,user.id),
+   db.prepare('INSERT INTO audit_log(id,actor_id,action,entity,entity_id,detail) VALUES(?,?,?,?,?,?)')
+    .bind(id(),user.id,'delete_parent_conversation','messages',root.id,
+     JSON.stringify({recipient_id:root.recipient_id,deleted_messages:ids.length,deleted_at:iso()}))
+  ]);
+  return json({ok:true,deleted_messages:ids.length},200);
  }
  if(path==='/api/messages'){
   if(method==='GET'){
