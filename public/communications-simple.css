@@ -20,7 +20,9 @@
 .simple-comms-entry span{font-size:11px;color:#8491a4;float:right}
 .simple-comms-entry p,.simple-comms-notice-body p{font-size:13px;color:#314762;line-height:1.7;white-space:pre-wrap;margin:8px 0 0}
 .simple-comms-notice-body small{color:#74869a}
-.simple-comms-overlay{position:fixed;inset:0;z-index:11000;background:#101e35a8;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+/* Keep the compose modal below the shared action-confirm-overlay (z-index:110),
+   so the Send now confirmation receives focus and clicks. */
+.simple-comms-overlay{position:fixed;inset:0;z-index:100;background:#101e35a8;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
 .simple-comms-overlay[hidden]{display:none!important}
 .simple-comms-dialog{width:min(790px,100%);max-height:95vh;display:flex;flex-direction:column;background:#fff;border-radius:18px;box-shadow:0 30px 85px #0004;overflow:hidden}
 .simple-comms-dialog header{display:flex;justify-content:space-between;gap:20px;align-items:start;padding:22px 27px 19px;border-bottom:1px solid #e6ebf3}
